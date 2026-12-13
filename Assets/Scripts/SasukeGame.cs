@@ -5,9 +5,9 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static Gfx;
 
-public enum St { Title, Intro, Play, FailAnim, Over, ClearAnim, Win }
+public enum St { Title, Intro, Play, FailAnim, Over, ClearAnim, Win, Checking, UpdatePrompt, Downloading, UpdateError }
 
-public class SasukeGame : MonoBehaviour
+public partial class SasukeGame : MonoBehaviour
 {
     public static SasukeGame I;
     Gfx D;
@@ -80,7 +80,7 @@ public class SasukeGame : MonoBehaviour
     System.Collections.IEnumerator Delay(float d, System.Action a) { yield return new WaitForSeconds(d); a(); }
 
     // ---------------- Game state ----------------
-    public St state = St.Title;
+    public St state = St.Checking;
     int idx, cont; float total, stTime, failT, lastT, best; public float clock; bool newBest; string msg = "";
     Stage[] stages;
 
@@ -111,6 +111,7 @@ public class SasukeGame : MonoBehaviour
         D = new Gfx(gameObject);
         best = PlayerPrefs.GetFloat("sasukeBest", 0f);
         stages = new Stage[] { new S1(), new S2(), new S3(), new S4(), new S5(), new S6() };
+        StartCoroutine(CheckUpdate());   // 起動時の更新確認
     }
 
     void Update()
@@ -124,6 +125,7 @@ public class SasukeGame : MonoBehaviour
 
     void Step(float dt)
     {
+        if (UpdateStep()) return;
         if (startP && state != St.Title) { state = St.Title; return; }
         switch (state)
         {
@@ -168,6 +170,7 @@ public class SasukeGame : MonoBehaviour
 
     void Render()
     {
+        if (RenderUpdate()) return;
         if (state == St.Title)
         {
             D.Bg(); D.Water();

@@ -9,14 +9,18 @@
 ## 下載與安裝
 
 1. 從 [Releases](../../releases) 下載安裝程式：
-   - `Athletic_Game-v1.0.2-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
-   - `Athletic_Game-v1.0.2-installer-32bit.exe` — 適用於 32 位元 Windows
+   - `Athletic_Game-v1.0.3-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
+   - `Athletic_Game-v1.0.3-installer-32bit.exe` — 適用於 32 位元 Windows
 2. 執行安裝程式。安裝語言會自動依 Windows 顯示語言決定（不支援時為日文），可在第一個畫面變更（日本語 / English / 한국어 / 简体中文 / 繁體中文）。
 3. 預設設定：**為所有使用者安裝** = 開啟，**建立桌面捷徑** = 關閉，安裝位置 = `<系統磁碟>:\Program Files\Athletic-Game\`（可變更）。
    - 為所有使用者安裝，或安裝到 Program Files 等受保護的資料夾，需要系統管理員權限。此時安裝按鈕上會顯示 UAC 盾牌圖示，Windows 會顯示確認視窗。取消勾選「為所有使用者安裝」並選擇自己有寫入權限的資料夾（預設 `%LOCALAPPDATA%\Programs\Athletic-Game`），即可不需系統管理員權限安裝。
 4. 連接 Pro 控制器（USB 或藍牙），從開始功能表執行 **Athletic Game**。
 
 執行環境：Windows 10/11。v1.0 中仍保留原本的 zip 版（`AthleticGame-v1.0-win64.zip`）。
+
+更新檢查：啟動時會顯示「正在檢查更新...」，並向 GitHub Releases 查詢新版本。若有新版本，可選擇**更新**（下載對應的安裝程式，驗證 SHA-256 後執行）或**略過此版本**。離線時將直接啟動。
+
+發行結構：每個版本包含一個很小的安裝程式（`Athletic_Game-v{version}-installer-{32|64}bit.exe`）和遊戲本體（`Athletic_Game-v{version}-app-{32|64}bit.zip`）。安裝程式一律下載**最新**版應用程式（驗證 SHA-256）。在已安裝的環境再次執行即為更新：安裝位置、桌面捷徑和適用使用者維持目前設定，只替換有變更的檔案，遊戲產生的檔案（如存檔）不會被更動。
 
 ## 關卡
 

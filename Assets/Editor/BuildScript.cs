@@ -8,20 +8,29 @@ using UnityEngine;
 // Unity -batchmode -quit -executeMethod BuildScript.BuildWindows64   (or BuildWindows32)
 public static class BuildScript
 {
-    public const string Version = "1.0.2";
+    public const string Version = "1.0.3";
 
     public static void BuildWindows64() { Build(BuildTarget.StandaloneWindows64, "Build/win64"); }
     public static void BuildWindows32() { Build(BuildTarget.StandaloneWindows, "Build/win32"); }
 
+    // 例: -buildVersion 1.0.1 -buildDir Build/test  (更新確認のテスト用に版数や出力先を変えられる)
+    static string Arg(string name, string fallback)
+    {
+        var a = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == name) return a[i + 1];
+        return fallback;
+    }
+
     static void Build(BuildTarget target, string dir)
     {
+        dir = Arg("-buildDir", dir);
         Directory.CreateDirectory("Assets/Scenes");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
 
         PlayerSettings.companyName = "AthleticGame";
         PlayerSettings.productName = "Athletic Game";
-        PlayerSettings.bundleVersion = Version;
+        PlayerSettings.bundleVersion = Arg("-buildVersion", Version);
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1280;
         PlayerSettings.defaultScreenHeight = 720;

@@ -9,14 +9,18 @@
 ## 다운로드 및 설치
 
 1. [Releases](../../releases)에서 설치 프로그램을 다운로드합니다.
-   - `Athletic_Game-v1.0.2-installer-64bit.exe` — 64비트 Windows용(대부분의 PC)
-   - `Athletic_Game-v1.0.2-installer-32bit.exe` — 32비트 Windows용
+   - `Athletic_Game-v1.0.3-installer-64bit.exe` — 64비트 Windows용(대부분의 PC)
+   - `Athletic_Game-v1.0.3-installer-32bit.exe` — 32비트 Windows용
 2. 실행합니다. 설치 언어는 Windows 표시 언어에 자동으로 맞춰지며(지원하지 않으면 일본어) 첫 화면에서 바꿀 수 있습니다(日本語 / English / 한국어 / 简体中文 / 繁體中文).
 3. 기본값: **모든 사용자에게 설치** = 켜짐, **바탕 화면 바로 가기 만들기** = 꺼짐, 설치 위치 = `<시스템 드라이브>:\Program Files\Athletic-Game\`(변경 가능).
    - 모든 사용자용 설치나 Program Files 같은 보호된 폴더에 설치하려면 관리자 권한이 필요합니다. 이 경우 설치 버튼에 UAC 방패 아이콘이 표시되고 Windows 확인 창이 나타납니다. "모든 사용자에게 설치"를 끄고 직접 쓸 수 있는 폴더(기본 `%LOCALAPPDATA%\Programs\Athletic-Game`)를 선택하면 관리자 권한 없이 설치할 수 있습니다.
 4. 프로 컨트롤러를 연결(USB 또는 블루투스)하고 시작 메뉴에서 **Athletic Game**을 실행합니다.
 
 사양: Windows 10/11. v1.0에는 기존 zip 버전(`AthleticGame-v1.0-win64.zip`)도 남아 있습니다.
+
+업데이트 확인: 시작할 때 "업데이트 프로그램을 확인하고 있습니다..."를 표시하고 GitHub Releases에서 새 버전을 확인합니다. 새 버전이 있으면 **업데이트**(해당 설치 프로그램을 다운로드하고 SHA-256을 검증한 뒤 실행) 또는 **이 버전 건너뛰기**를 선택할 수 있습니다. 오프라인이면 그대로 시작합니다.
+
+배포 구성: 릴리스에는 작은 설치 프로그램(`Athletic_Game-v{version}-installer-{32|64}bit.exe`)과 게임 본체(`Athletic_Game-v{version}-app-{32|64}bit.zip`)가 따로 들어 있습니다. 설치 프로그램은 항상 **최신** 앱(SHA-256 검증)을 내려받습니다. 이미 설치된 환경에서 다시 실행하면 설치 위치, 바탕 화면 바로 가기, 대상 사용자는 현재 설정 그대로 두고 달라진 파일만 교체합니다. 게임이 만든 파일(세이브 데이터 등)은 건드리지 않습니다.
 
 ## 스테이지
 

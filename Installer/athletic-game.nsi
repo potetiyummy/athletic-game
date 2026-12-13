@@ -14,12 +14,6 @@ Unicode true
 !ifndef VERSION
   !error "VERSION is required"
 !endif
-!ifndef SRC
-  !error "SRC (folder with the Unity player build) is required"
-!endif
-!ifndef GEN
-  !error "GEN (folder with uninst_items.nsh) is required"
-!endif
 !ifndef OUTFILE
   !error "OUTFILE is required"
 !endif
@@ -32,7 +26,11 @@ OutFile "${OUTFILE}"
 RequestExecutionLevel user
 ManifestDPIAware true
 ManifestSupportedOS all
-SetCompressor /SOLID lzma
+!ifdef FAST
+  SetCompressor /SOLID zlib   ; quick test builds
+!else
+  SetCompressor /SOLID lzma
+!endif
 BrandingText "${APPNAME} v${VERSION} (${ARCH}-bit)"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1033 "ProductName" "${APPNAME}"
@@ -71,6 +69,12 @@ Var RadZhCN
 Var RadZhTW
 Var LblDest
 Var LblNote
+Var Updating
+Var Compare
+Var AppVer
+Var LocalArg
+Var NoSelf
+Var LangGiven
 
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN
@@ -78,7 +82,9 @@ Var LblNote
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchGame
 
 Page custom OptPre OptLeave
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW InstShow
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -163,6 +169,54 @@ LangString ERR_ELEV ${LANG_KOREAN} "관리자 권한이 허용되지 않아 설�
 LangString ERR_ELEV ${LANG_SIMPCHINESE} "未获得管理员权限，无法开始安装。"
 LangString ERR_ELEV ${LANG_TRADCHINESE} "未取得系統管理員權限，無法開始安裝。"
 
+LangString UPD_TITLE ${LANG_JAPANESE} "更新しています"
+LangString UPD_TITLE ${LANG_ENGLISH} "Updating"
+LangString UPD_TITLE ${LANG_KOREAN} "업데이트 중"
+LangString UPD_TITLE ${LANG_SIMPCHINESE} "正在更新"
+LangString UPD_TITLE ${LANG_TRADCHINESE} "正在更新"
+
+LangString UPD_SUB ${LANG_JAPANESE} "${APPNAME} を最新版に更新しています。インストール先・ショートカット・対象ユーザーは現在の設定のままです。"
+LangString UPD_SUB ${LANG_ENGLISH} "Updating ${APPNAME}. The install location, shortcuts and user scope stay as they are."
+LangString UPD_SUB ${LANG_KOREAN} "${APPNAME}을(를) 최신 버전으로 업데이트하는 중입니다. 설치 위치, 바로 가기, 대상 사용자는 현재 설정 그대로입니다."
+LangString UPD_SUB ${LANG_SIMPCHINESE} "正在将 ${APPNAME} 更新到最新版。安装位置、快捷方式和适用用户保持当前设置。"
+LangString UPD_SUB ${LANG_TRADCHINESE} "正在將 ${APPNAME} 更新到最新版。安裝位置、捷徑和適用使用者維持目前設定。"
+
+LangString UPD_DONE_TITLE ${LANG_JAPANESE} "更新が完了しました"
+LangString UPD_DONE_TITLE ${LANG_ENGLISH} "Update complete"
+LangString UPD_DONE_TITLE ${LANG_KOREAN} "업데이트가 완료되었습니다"
+LangString UPD_DONE_TITLE ${LANG_SIMPCHINESE} "更新完成"
+LangString UPD_DONE_TITLE ${LANG_TRADCHINESE} "更新完成"
+
+LangString UPD_DONE_TEXT ${LANG_JAPANESE} "${APPNAME} を v${VERSION} に更新しました。変更のあったファイルだけを置き換えています。"
+LangString UPD_DONE_TEXT ${LANG_ENGLISH} "${APPNAME} was updated to v${VERSION}. Only changed files were replaced."
+LangString UPD_DONE_TEXT ${LANG_KOREAN} "${APPNAME}을(를) v${VERSION}(으)로 업데이트했습니다. 변경된 파일만 교체했습니다."
+LangString UPD_DONE_TEXT ${LANG_SIMPCHINESE} "${APPNAME} 已更新到 v${VERSION}。仅替换了有变化的文件。"
+LangString UPD_DONE_TEXT ${LANG_TRADCHINESE} "${APPNAME} 已更新到 v${VERSION}。僅替換了有變更的檔案。"
+
+LangString WAITGAME ${LANG_JAPANESE} "ゲームの終了を待っています..."
+LangString WAITGAME ${LANG_ENGLISH} "Waiting for the game to close..."
+LangString WAITGAME ${LANG_KOREAN} "게임이 종료되기를 기다리는 중..."
+LangString WAITGAME ${LANG_SIMPCHINESE} "正在等待游戏退出..."
+LangString WAITGAME ${LANG_TRADCHINESE} "正在等待遊戲結束..."
+
+LangString WAITGAME_MSG ${LANG_JAPANESE} "${APPNAME} が起動中です。ゲームを終了してから「再試行」を押してください。"
+LangString WAITGAME_MSG ${LANG_ENGLISH} "${APPNAME} is running. Close the game, then click Retry."
+LangString WAITGAME_MSG ${LANG_KOREAN} "${APPNAME}이(가) 실행 중입니다. 게임을 종료한 뒤 $\"다시 시도$\"를 누르세요."
+LangString WAITGAME_MSG ${LANG_SIMPCHINESE} "${APPNAME} 正在运行。请先退出游戏，然后点击“重试”。"
+LangString WAITGAME_MSG ${LANG_TRADCHINESE} "${APPNAME} 正在執行。請先結束遊戲，然後按「重試」。"
+
+LangString ERR_WRITE ${LANG_JAPANESE} "ファイルを書き込めませんでした: "
+LangString ERR_WRITE ${LANG_ENGLISH} "Could not write file: "
+LangString ERR_WRITE ${LANG_KOREAN} "파일을 쓸 수 없습니다: "
+LangString ERR_WRITE ${LANG_SIMPCHINESE} "无法写入文件："
+LangString ERR_WRITE ${LANG_TRADCHINESE} "無法寫入檔案："
+
+LangString ERR_DL ${LANG_JAPANESE} "最新版のダウンロードまたはインストールに失敗しました。インターネット接続を確認して、もう一度実行してください。"
+LangString ERR_DL ${LANG_ENGLISH} "Failed to download or install the latest version. Check your internet connection and run the installer again."
+LangString ERR_DL ${LANG_KOREAN} "최신 버전을 다운로드하거나 설치하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 실행하세요."
+LangString ERR_DL ${LANG_SIMPCHINESE} "下载或安装最新版本失败。请检查网络连接后重新运行安装程序。"
+LangString ERR_DL ${LANG_TRADCHINESE} "下載或安裝最新版本失敗。請檢查網路連線後重新執行安裝程式。"
+
 ; ---------------------------------------------------------------- helpers
 Function SetDefaultDir
   ${If} $AllUsers == 1
@@ -202,8 +256,8 @@ Function CheckWritable
   ${EndIf}
 FunctionEnd
 
-; Decides whether administrator rights are needed and toggles the UAC shield on the Install button.
-Function UpdateShield
+; Sets $NeedAdmin: 1 when administrator rights are required (all-users install, or a folder the user cannot write to).
+Function ComputeNeedAdmin
   StrCpy $NeedAdmin 0
   System::Call 'shell32::IsUserAnAdmin()i.r0'
   ${If} $0 == 0
@@ -218,8 +272,26 @@ Function UpdateShield
       ${EndIf}
     ${EndIf}
   ${EndIf}
+FunctionEnd
+
+; Toggles the UAC shield on the Install button.
+Function UpdateShield
+  Call ComputeNeedAdmin
   GetDlgItem $1 $HWNDPARENT 1
   SendMessage $1 0x160C 0 $NeedAdmin   ; BCM_SETSHIELD
+FunctionEnd
+
+Function InstShow
+  ${If} $Updating == 1
+    !insertmacro MUI_HEADER_TEXT "$(UPD_TITLE)" "$(UPD_SUB)"
+  ${EndIf}
+FunctionEnd
+
+Function FinishShow
+  ${If} $Updating == 1
+    ${NSD_SetText} $mui.FinishPage.Title "$(UPD_DONE_TITLE)"
+    ${NSD_SetText} $mui.FinishPage.Text "$(UPD_DONE_TEXT)"
+  ${EndIf}
 FunctionEnd
 
 Function LaunchGame
@@ -301,9 +373,11 @@ Function .onInit
   Call DetectLang
   ${GetParameters} $R0
   ClearErrors
+  StrCpy $LangGiven 0
   ${GetOptions} $R0 "/LANG=" $R1
   ${IfNot} ${Errors}
     StrCpy $LANGUAGE $R1
+    StrCpy $LangGiven 1
   ${EndIf}
   ClearErrors
 !if ${ARCH} == 64
@@ -353,11 +427,76 @@ Function .onInit
     StrCpy $DirEdited 1
   ${EndIf}
   ClearErrors
+  StrCpy $LocalArg ""
+  StrCpy $NoSelf 0
+  ${GetOptions} $R0 "/NOSELF=" $R1
+  ${IfNot} ${Errors}
+    StrCpy $NoSelf 1
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $R0 "/APPZIP=" $R1   ; testing only
+  ${IfNot} ${Errors}
+    StrCpy $LocalArg '-LocalZip "$R1"'
+  ${EndIf}
+  ClearErrors
+
+  ; ---- already installed?  ->  update mode: install location, desktop shortcut and user scope are locked
+  StrCpy $Updating 0
+  StrCpy $Compare 0
+  ReadRegStr $R0 HKLM "${UNKEY}" "InstallLocation"
+  ${If} $R0 != ""
+  ${AndIf} ${FileExists} "$R0\AthleticGame.exe"
+    StrCpy $Updating 1
+    StrCpy $AllUsers 1
+  ${Else}
+    ReadRegStr $R0 HKCU "${UNKEY}" "InstallLocation"
+    ${If} $R0 != ""
+    ${AndIf} ${FileExists} "$R0\AthleticGame.exe"
+      StrCpy $Updating 1
+      StrCpy $AllUsers 0
+    ${EndIf}
+  ${EndIf}
+  ${If} $Updating == 1
+    StrCpy $INSTDIR $R0
+    StrCpy $DirEdited 1
+    ${If} $AllUsers == 1
+      SetShellVarContext all
+      ReadRegStr $R1 HKLM "${UNKEY}" "InstallerLanguage"
+    ${Else}
+      SetShellVarContext current
+      ReadRegStr $R1 HKCU "${UNKEY}" "InstallerLanguage"
+    ${EndIf}
+    ; keep the desktop shortcut only if it exists now (it is overwritten in place, never duplicated)
+    ${If} ${FileExists} "$DESKTOP\${APPNAME}.lnk"
+      StrCpy $MkDesk 1
+    ${Else}
+      StrCpy $MkDesk 0
+    ${EndIf}
+    ${If} $LangGiven == 0
+    ${AndIf} $R1 != ""
+      StrCpy $LANGUAGE $R1
+    ${EndIf}
+    ; elevate right away if the existing install needs administrator rights
+    ${If} $Elevated == 0
+      Call ComputeNeedAdmin
+      ${If} $NeedAdmin == 1
+        StrCpy $0 '/ELEV=1 /LANG=$LANGUAGE'
+        System::Call 'shell32::ShellExecute(i 0, t "runas", t "$EXEPATH", t r0, i 0, i 1) i .r1'
+        ${If} $1 > 32
+          Quit
+        ${Else}
+          MessageBox MB_ICONEXCLAMATION|MB_OK "$(ERR_ELEV)"
+          Abort
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
 FunctionEnd
 
 ; ---------------------------------------------------------------- options page
 Function OptPre
   ${If} $Elevated == 1
+  ${OrIf} $Updating == 1
   ${OrIf} ${Silent}
     Abort
   ${EndIf}
@@ -491,7 +630,7 @@ FunctionEnd
 ; ---------------------------------------------------------------- install
 !macro WriteUninstallInfo ROOT
   WriteRegStr ${ROOT} "${UNKEY}" "DisplayName" "${APPNAME}"
-  WriteRegStr ${ROOT} "${UNKEY}" "DisplayVersion" "${VERSION}"
+  WriteRegStr ${ROOT} "${UNKEY}" "DisplayVersion" "$AppVer"
   WriteRegStr ${ROOT} "${UNKEY}" "Publisher" "Athletic Game"
   WriteRegStr ${ROOT} "${UNKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr ${ROOT} "${UNKEY}" "DisplayIcon" "$INSTDIR\AthleticGame.exe"
@@ -501,6 +640,20 @@ FunctionEnd
   WriteRegDWORD ${ROOT} "${UNKEY}" "NoRepair" 1
 !macroend
 
+!macro _TrimNL
+  ${Do}
+    StrCpy $R2 $AppVer 1 -1
+    ${If} $R2 == "$\r"
+    ${OrIf} $R2 == "$\n"
+    ${OrIf} $R2 == " "
+      StrCpy $AppVer $AppVer -1
+    ${Else}
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+!macroend
+!define TrimNL "!insertmacro _TrimNL"
+
 Section "Install"
   ${If} $AllUsers == 1
     SetShellVarContext all
@@ -508,8 +661,61 @@ Section "Install"
     SetShellVarContext current
   ${EndIf}
 
+  InitPluginsDir
   SetOutPath "$INSTDIR"
-  File /r "${SRC}\*.*"
+
+  ; an existing copy of the game in the target folder => compare files instead of overwriting everything
+  ${If} ${FileExists} "$INSTDIR\AthleticGame.exe"
+    StrCpy $Compare 1
+    ; wait until the running game has exited (its files are locked)
+    StrCpy $R8 0
+    ${Do}
+      ClearErrors
+      FileOpen $R0 "$INSTDIR\AthleticGame.exe" a
+      ${IfNot} ${Errors}
+        FileClose $R0
+        ${ExitDo}
+      ${EndIf}
+      DetailPrint "$(WAITGAME)"
+      Sleep 500
+      IntOp $R8 $R8 + 1
+      ${If} $R8 >= 120
+        MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(WAITGAME_MSG)" IDRETRY +2
+        Abort
+        StrCpy $R8 0
+      ${EndIf}
+    ${Loop}
+  ${EndIf}
+
+  ; download the latest app package, verify it and copy only missing/different files (see ag_install.ps1)
+  File "/oname=$PLUGINSDIR\ag_install.ps1" "${__FILEDIR__}\ag_install.ps1"
+  DetailPrint "$(UPD_SUB)"
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\ag_install.ps1" -Arch ${ARCH} -InstDir "$INSTDIR" -Work "$PLUGINSDIR\w" -Compare $Compare -InstallerVersion ${VERSION} -NoSelfUpdate $NoSelf $LocalArg'
+  Pop $R0
+  ${If} $R0 == 6
+    ; this installer is older than the guide file's "installer_min": hand over to the newest installer
+    FileOpen $R1 "$PLUGINSDIR\w\selfupdate.txt" r
+    FileRead $R1 $R2
+    FileClose $R1
+    StrCpy $AppVer $R2
+    ${TrimNL}
+    CopyFiles /SILENT "$AppVer" "$TEMP\AthleticGame-installer-new.exe"
+    StrCpy $R3 '/ELEV=1 /NOSELF=1 /ALLUSERS=$AllUsers /DESKTOP=$MkDesk /LANG=$LANGUAGE /INSTDIR="$INSTDIR"'
+    ${If} ${Silent}
+      StrCpy $R3 "/S $R3"
+    ${EndIf}
+    Exec '"$TEMP\AthleticGame-installer-new.exe" $R3'
+    Quit
+  ${EndIf}
+  ${If} $R0 != 0
+    SetErrorLevel 2
+    MessageBox MB_ICONSTOP|MB_OK "$(ERR_DL)" /SD IDOK
+    Abort
+  ${EndIf}
+  FileOpen $R0 "$PLUGINSDIR\w\version.txt" r
+  FileRead $R0 $AppVer
+  FileClose $R0
+  ${TrimNL}
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
@@ -564,7 +770,35 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\${APPNAME}"
   Delete "$DESKTOP\${APPNAME}.lnk"
 
-  !include "${GEN}\uninst_items.nsh"
+  ; remove exactly what the installer put there (manifest); anything else (e.g. save data) is left alone
+  ClearErrors
+  FileOpen $R0 "$INSTDIR\.athletic_manifest.txt" r
+  ${IfNot} ${Errors}
+    ${Do}
+      FileRead $R0 $R1
+      ${If} ${Errors}
+        ${ExitDo}
+      ${EndIf}
+      ${Do}
+        StrCpy $R2 $R1 1 -1
+        ${If} $R2 == "$\r"
+        ${OrIf} $R2 == "$\n"
+          StrCpy $R1 $R1 -1
+        ${Else}
+          ${ExitDo}
+        ${EndIf}
+      ${Loop}
+      StrCpy $R3 $R1 2
+      StrCpy $R1 $R1 "" 2
+      ${If} $R3 == "F "
+        Delete "$INSTDIR\$R1"
+      ${ElseIf} $R3 == "D "
+        RMDir "$INSTDIR\$R1"
+      ${EndIf}
+    ${Loop}
+    FileClose $R0
+  ${EndIf}
+  Delete "$INSTDIR\.athletic_manifest.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
