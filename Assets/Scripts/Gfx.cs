@@ -1,0 +1,232 @@
+// 960x540 の論理座標(y下向き)で描くと、実際の Camera + SpriteRenderer / uGUI Text に変換する描画層。
+// スプライトはすべて実行時に生成するので外部アセット不要。
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+public class Gfx
+{
+    public static Gfx I;
+    public const float W = 960f, H = 540f;
+    const float U = 0.01f;   // 論理1px = ワールド0.01unit (カメラ ortho size = 2.7)
+
+    Sprite sqr, cir; Font font;
+    Transform root; Camera cam, bgCam; RectTransform canvasRt;
+    readonly List<SpriteRenderer> pool = new List<SpriteRenderer>();
+    readonly List<Text> tpool = new List<Text>();
+    int n, prevN, tn, prevT;
+    Matrix4x4 M = Matrix4x4.identity;
+    readonly Stack<Matrix4x4> stack = new Stack<Matrix4x4>();
+
+    public static Color Hx(string h, float a = 1f) { Color c; ColorUtility.TryParseHtmlString(h, out c); c.a = a; return c; }
+    public static Color Rgb(float r, float g, float b, float a = 1f) { return new Color(r / 255f, g / 255f, b / 255f, a); }
+
+    public Gfx(GameObject host)
+    {
+        I = this;
+        root = new GameObject("World").transform; root.SetParent(host.transform, false);
+
+        var tex = new Texture2D(4, 4); tex.filterMode = FilterMode.Point;
+        var px = new Color[16]; for (int i = 0; i < 16; i++) px[i] = Color.white;
+        tex.SetPixels(px); tex.Apply();
+        sqr = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+
+        int sz = 64; var ct = new Texture2D(sz, sz, TextureFormat.RGBA32, false); ct.filterMode = FilterMode.Bilinear;
+        for (int y = 0; y < sz; y++) for (int x = 0; x < sz; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(sz / 2f, sz / 2f));
+                ct.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(sz / 2f - d)));
+            }
+        ct.Apply();
+        cir = Sprite.Create(ct, new Rect(0, 0, sz, sz), new Vector2(0.5f, 0.5f), sz);
+
+        font = Font.CreateDynamicFontFromOSFont(new[] { "Yu Gothic", "Meiryo", "MS Gothic", "Hiragino Sans", "Noto Sans CJK JP" }, 32);
+
+        // レターボックス用の黒背景カメラ
+        var bgGo = new GameObject("BackgroundCamera"); bgGo.transform.SetParent(host.transform, false);
+        bgCam = bgGo.AddComponent<Camera>(); bgCam.clearFlags = CameraClearFlags.SolidColor; bgCam.backgroundColor = Color.black;
+        bgCam.cullingMask = 0; bgCam.depth = -10;
+
+        // メインカメラ (正投影)
+        cam = Camera.main;
+        if (cam == null) { var cg = new GameObject("Main Camera") { tag = "MainCamera" }; cam = cg.AddComponent<Camera>(); }
+        cam.orthographic = true; cam.orthographicSize = H * U / 2f;
+        cam.transform.position = new Vector3(0, 0, -10); cam.transform.rotation = Quaternion.identity;
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black; cam.depth = 0;
+
+        // 文字用 Canvas (Screen Space - Camera)
+        var cvGo = new GameObject("TextCanvas"); cvGo.transform.SetParent(host.transform, false);
+        var cv = cvGo.AddComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceCamera; cv.worldCamera = cam; cv.planeDistance = 1f; cv.sortingOrder = 100;
+        var sc = cvGo.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        sc.referenceResolution = new Vector2(W, H); sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 0.5f;
+        canvasRt = cvGo.GetComponent<RectTransform>();
+        UpdateViewport();
+    }
+
+    void UpdateViewport()
+    {
+        float sa = (float)Screen.width / Screen.height, ta = W / H;
+        Rect r = sa > ta ? new Rect((1 - ta / sa) / 2f, 0, ta / sa, 1) : new Rect(0, (1 - sa / ta) / 2f, 1, sa / ta);
+        cam.rect = r;
+    }
+
+    // ---- frame ----
+    public void Begin() { UpdateViewport(); n = 0; tn = 0; M = Matrix4x4.identity; stack.Clear(); }
+    public void End()
+    {
+        for (int i = n; i < prevN; i++) pool[i].enabled = false;
+        for (int i = tn; i < prevT; i++) tpool[i].gameObject.SetActive(false);
+        prevN = n; prevT = tn;
+    }
+
+    public void Push(float x, float y, float angRad = 0f)
+    {
+        stack.Push(M);
+        M = M * Matrix4x4.TRS(new Vector3(x, y, 0), Quaternion.Euler(0, 0, angRad * Mathf.Rad2Deg), Vector3.one);
+    }
+    public void Pop() { M = stack.Pop(); }
+
+    SpriteRenderer Get(Sprite s)
+    {
+        if (n == pool.Count)
+        {
+            var go = new GameObject("s"); go.transform.SetParent(root, false);
+            pool.Add(go.AddComponent<SpriteRenderer>());
+        }
+        var r = pool[n]; r.sprite = s; r.sortingOrder = n; r.enabled = true; n++;
+        return r;
+    }
+    void Place(SpriteRenderer r, float cx, float cy, float w, float h, Color c)
+    {
+        Vector3 ctr = M.MultiplyPoint3x4(new Vector3(cx, cy, 0));
+        Vector3 ax = M.MultiplyVector(new Vector3(1, 0, 0)), ay = M.MultiplyVector(new Vector3(0, 1, 0));
+        float ang = -Mathf.Atan2(ax.y, ax.x) * Mathf.Rad2Deg;
+        var t = r.transform;
+        t.localPosition = new Vector3((ctr.x - W / 2f) * U, (H / 2f - ctr.y) * U, 0);
+        t.localRotation = Quaternion.Euler(0, 0, ang);
+        Vector3 b = r.sprite.bounds.size;
+        t.localScale = new Vector3(w * ax.magnitude * U / b.x, h * ay.magnitude * U / b.y, 1);
+        r.color = c;
+    }
+
+    // ---- 画像素材 (Resources/Sprites/<name>.png, 論理サイズ=画像サイズ/2。無ければ false を返す) ----
+    readonly Dictionary<string, Sprite> imgs = new Dictionary<string, Sprite>();
+    Sprite Spr(string name)
+    {
+        Sprite s;
+        if (imgs.TryGetValue(name, out s)) return s;
+        var t = Resources.Load<Texture2D>("Sprites/" + name);
+        s = t != null ? Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 200f) : null;
+        imgs[name] = s; return s;
+    }
+    public bool Has(string name) { return Spr(name) != null; }
+    // 矩形(左上x,y と幅高さ)に引き伸ばして描く
+    public bool ImgRect(string name, float x, float y, float w, float h, Color? tint = null)
+    {
+        var s = Spr(name); if (s == null) return false;
+        Place(Get(s), x + w / 2f, y + h / 2f, w, h, tint ?? Color.white); return true;
+    }
+    // 等倍で描く。(x,y)=画像上の基準点(pvx,pvy は 0..1, 左上原点)の位置。rot はその点まわり
+    public bool Img(string name, float x, float y, float pvx, float pvy, float rot = 0f, float sx = 1f, float sy = 1f, Color? tint = null)
+    {
+        var s = Spr(name); if (s == null) return false;
+        float w = s.texture.width / 2f, h = s.texture.height / 2f;
+        Push(x, y, rot);
+        Place(Get(s), (0.5f - pvx) * w * sx, (0.5f - pvy) * h * sy, w * sx, h * sy, tint ?? Color.white);
+        Pop(); return true;
+    }
+
+    public void FillRect(float x, float y, float w, float h, Color c) { Place(Get(sqr), x + w / 2f, y + h / 2f, w, h, c); }
+    public void Circle(float x, float y, float r, Color c) { Place(Get(cir), x, y, r * 2f, r * 2f, c); }
+    public void Line(float x1, float y1, float x2, float y2, float wd, Color c)
+    {
+        float dx = x2 - x1, dy = y2 - y1, len = Mathf.Sqrt(dx * dx + dy * dy);
+        if (len > 0.01f) { Push(x1, y1, Mathf.Atan2(dy, dx)); FillRect(0, -wd / 2f, len, wd, c); Pop(); }
+        Circle(x1, y1, wd / 2f, c); Circle(x2, y2, wd / 2f, c);
+    }
+
+    // al: 0=左 1=中央 2=右。y は文字のおおよその基準線
+    public void Txt(string s, float x, float y, float sz, Color c, int al = 1)
+    {
+        if (tn == tpool.Count)
+        {
+            var go = new GameObject("t", typeof(RectTransform)); go.transform.SetParent(canvasRt, false);
+            var t = go.AddComponent<Text>(); t.font = font; t.fontStyle = FontStyle.Bold; t.raycastTarget = false;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0, 1);
+            tpool.Add(t);
+        }
+        var tx = tpool[tn++]; tx.gameObject.SetActive(true);
+        Vector3 p = M.MultiplyPoint3x4(new Vector3(x, y, 0));
+        tx.text = s; tx.fontSize = Mathf.RoundToInt(sz); tx.color = c;
+        tx.alignment = al == 0 ? TextAnchor.UpperLeft : al == 1 ? TextAnchor.UpperCenter : TextAnchor.UpperRight;
+        var rt = tx.rectTransform; rt.pivot = new Vector2(al == 0 ? 0f : al == 1 ? 0.5f : 1f, 1f);
+        rt.sizeDelta = new Vector2(1400, sz * 1.5f);
+        rt.anchoredPosition = new Vector2(p.x, -(p.y - sz * 0.85f));
+    }
+
+    public void Bar(float x, float y, float w, float h, float v, Color c)
+    {
+        FillRect(x, y, w, h, new Color(0, 0, 0, 0.55f));
+        FillRect(x, y, w * Mathf.Clamp01(v), h, c);
+        FillRect(x, y, w, 2, Color.white); FillRect(x, y + h - 2, w, 2, Color.white);
+        FillRect(x, y, 2, h, Color.white); FillRect(x + w - 2, y, 2, h, Color.white);
+    }
+
+    // ---- stage art ----
+    public void Bg()
+    {
+        if (ImgRect("bg", 0, 0, W, H)) return;
+        float clock = SasukeGame.I.clock;
+        Color top = Hx("#04060f"), bot = Hx("#13203b");
+        for (int i = 0; i < 27; i++) FillRect(0, i * 20, W, 20, Color.Lerp(top, bot, i / 26f));
+        for (int i = 0; i < 5; i++)
+        {
+            float x = 100 + i * 190 + Mathf.Sin(clock * 0.7f + i) * 40f;
+            for (int k = 0; k < 6; k++) FillRect(x - 6 - k * 14, 0, 12 + k * 28, H, new Color(1, 0.94f, 0.78f, 0.012f));
+        }
+    }
+    public void Water()
+    {
+        float y0 = 470, clock = SasukeGame.I.clock;
+        if (ImgRect("water", -20 + Mathf.Sin(clock * 1.5f) * 10f, y0, 1000, 70)) return;
+        FillRect(0, y0, W, H - y0, Hx("#0a3159"));
+        for (int x = 0; x < W; x += 20) FillRect(x, y0 + Mathf.Sin(x * 0.03f + clock * 2f) * 3f, 20, 2, new Color(0.55f, 0.78f, 1f, 0.6f));
+    }
+
+    // 立ち姿: 足元 (x,y)。arms: 0=下 1=横 2=上
+    public void Ninja(float x, float y, float lean = 0, float crouch = 0, int arms = 0, float leg = float.NaN)
+    {
+        bool run = !float.IsNaN(leg);
+        string nm = run ? (Mathf.Sin(leg) > 0 ? "ninja_run1" : "ninja_run2") : crouch > 0.5f ? "ninja_crouch" : arms == 1 ? "ninja_out" : arms == 2 ? "ninja_up" : "ninja_stand";
+        if (Img(nm, x, y, 0.5f, 142f / 150f, run ? 0f : lean * 0.3f)) return;
+        Push(x, y);
+        float hipY = -40 + crouch * 10, shY = -76 + crouch * 18, lx = lean * 28;
+        Color dark = Hx("#222222"), body = Hx("#ff7a18"), arm = Hx("#ff9a3c");
+        if (float.IsNaN(leg)) { Line(0, hipY, -10, 0, 9, dark); Line(0, hipY, 10, 0, 9, dark); }
+        else
+        {
+            float a = Mathf.Sin(leg) * 18f;
+            Line(0, hipY, a, -Mathf.Abs(Mathf.Cos(leg)) * 10f, 9, dark); Line(0, hipY, -a, -Mathf.Abs(Mathf.Sin(leg)) * 10f, 9, dark);
+        }
+        Line(0, hipY, lx, shY, 12, body);
+        if (arms == 1) { Line(lx, shY + 4, lx - 34, shY - 6, 7, arm); Line(lx, shY + 4, lx + 34, shY - 6, 7, arm); }
+        else if (arms == 2) { Line(lx, shY + 4, lx - 20, shY - 28, 7, arm); Line(lx, shY + 4, lx + 20, shY - 28, 7, arm); }
+        else { Line(lx, shY + 4, lx - 16 - lean * 10, shY + 24, 7, arm); Line(lx, shY + 4, lx + 16 - lean * 10, shY + 24, 7, arm); }
+        Circle(lx * 1.2f, shY - 14, 11, Hx("#ffd7b0"));
+        FillRect(lx * 1.2f - 11, shY - 20, 22, 5, Color.white);
+        Pop();
+    }
+    // ぶら下がり姿: 手元 (x,y)
+    public void NinjaHang(float x, float y, float ang = 0, float kick = 0)
+    {
+        if (Img(kick > 3f ? "ninja_hang_b" : "ninja_hang_a", x, y, 0.5f, 6f / 130f, ang)) return;
+        Push(x, y, ang);
+        Color dark = Hx("#222222"), body = Hx("#ff7a18"), arm = Hx("#ff9a3c");
+        Line(-7, 0, -4, 34, 7, arm); Line(7, 0, 4, 34, 7, arm);
+        Line(0, 34, 0, 76, 12, body);
+        Line(0, 76, -6 + kick, 112, 9, dark); Line(0, 76, 6 + kick, 112, 9, dark);
+        Circle(0, 24, 11, Hx("#ffd7b0")); FillRect(-11, 18, 22, 5, Color.white);
+        Pop();
+    }
+}
