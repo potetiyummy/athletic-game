@@ -1,13 +1,19 @@
 #if UNITY_EDITOR
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
-// Unity -batchmode -quit -executeMethod BuildScript.BuildWindows
+// Unity -batchmode -quit -executeMethod BuildScript.BuildWindows64   (or BuildWindows32)
 public static class BuildScript
 {
-    public static void BuildWindows()
+    public const string Version = "1.0.1";
+
+    public static void BuildWindows64() { Build(BuildTarget.StandaloneWindows64, "Build/win64"); }
+    public static void BuildWindows32() { Build(BuildTarget.StandaloneWindows, "Build/win32"); }
+
+    static void Build(BuildTarget target, string dir)
     {
         Directory.CreateDirectory("Assets/Scenes");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -15,7 +21,7 @@ public static class BuildScript
 
         PlayerSettings.companyName = "AthleticGame";
         PlayerSettings.productName = "Athletic Game";
-        PlayerSettings.bundleVersion = "1.0.0";
+        PlayerSettings.bundleVersion = Version;
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1280;
         PlayerSettings.defaultScreenHeight = 720;
@@ -25,13 +31,13 @@ public static class BuildScript
         var opts = new BuildPlayerOptions
         {
             scenes = new[] { "Assets/Scenes/Main.unity" },
-            locationPathName = "Build/AthleticGame/AthleticGame.exe",
-            target = BuildTarget.StandaloneWindows64,
+            locationPathName = dir + "/AthleticGame.exe",
+            target = target,
             options = BuildOptions.None
         };
         var report = BuildPipeline.BuildPlayer(opts);
         Debug.Log("Build result: " + report.summary.result);
-        EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
+        EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
     }
 }
 #endif

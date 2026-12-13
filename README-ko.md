@@ -6,13 +6,17 @@
 
 > 이 게임은 비공식 팬 제작 작품이며, 특정 TV 프로그램이나 방송사와 아무런 관련이 없습니다.
 
-## 다운로드 및 실행
+## 다운로드 및 설치
 
-1. [Releases](../../releases)에서 `AthleticGame-v1.0-win64.zip`을 다운로드합니다.
-2. zip 전체를 폴더로 압축 해제합니다(압축 파일 안에서 바로 exe를 실행하지 마세요).
-3. 프로 컨트롤러를 연결(USB 또는 블루투스)한 뒤 `AthleticGame.exe`를 실행합니다.
+1. [Releases](../../releases)에서 설치 프로그램을 다운로드합니다.
+   - `Athletic_Game-v1.0.1-installer-64bit.exe` — 64비트 Windows용(대부분의 PC)
+   - `Athletic_Game-v1.0.1-installer-32bit.exe` — 32비트 Windows용
+2. 실행합니다. 설치 언어는 Windows 표시 언어에 자동으로 맞춰지며(지원하지 않으면 일본어) 첫 화면에서 바꿀 수 있습니다(日本語 / English / 한국어 / 简体中文 / 繁體中文).
+3. 기본값: **모든 사용자에게 설치** = 켜짐, **바탕 화면 바로 가기 만들기** = 꺼짐, 설치 위치 = `<시스템 드라이브>:\Program Files\Athletic-Game\`(변경 가능).
+   - 모든 사용자용 설치나 Program Files 같은 보호된 폴더에 설치하려면 관리자 권한이 필요합니다. 이 경우 설치 버튼에 UAC 방패 아이콘이 표시되고 Windows 확인 창이 나타납니다. "모든 사용자에게 설치"를 끄고 직접 쓸 수 있는 폴더(기본 `%LOCALAPPDATA%\Programs\Athletic-Game`)를 선택하면 관리자 권한 없이 설치할 수 있습니다.
+4. 프로 컨트롤러를 연결(USB 또는 블루투스)하고 시작 메뉴에서 **Athletic Game**을 실행합니다.
 
-사양: Windows 10/11 (64비트)
+사양: Windows 10/11. v1.0에는 기존 zip 버전(`AthleticGame-v1.0-win64.zip`)도 남아 있습니다.
 
 ## 스테이지
 
@@ -42,6 +46,6 @@
 
 1. Unity 6000.0.62f1을 설치합니다(Unity 2022.3 LTS 이상에서도 동작할 것으로 예상됩니다).
 2. 이 저장소를 Unity 프로젝트로 엽니다(Input System 패키지는 자동으로 설치됩니다).
-3. 재생 버튼으로 실행하거나 `Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildWindows` 로 `Build/AthleticGame/`에 빌드합니다.
+3. 재생 버튼으로 실행하거나 `Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildWindows64` 로 `Build/win64/`에 빌드합니다.
 
 이미지 소재는 `Assets/Resources/Sprites/`에 있으며 같은 이름의 파일로 교체할 수 있습니다. `python Tools/make_assets.py`(Pillow 필요)로 다시 생성할 수도 있습니다.

@@ -6,13 +6,17 @@ A six-stage obstacle-course game for Windows, playable with a Nintendo Switch Pr
 
 > This is an unofficial fan-made game. It is not affiliated with or endorsed by any TV show or broadcaster.
 
-## Download & run
+## Download & install
 
-1. Download `AthleticGame-v1.0-win64.zip` from [Releases](../../releases).
-2. Extract the whole zip (do not run the exe from inside the archive).
-3. Connect your Pro Controller (USB or Bluetooth), then run `AthleticGame.exe`.
+1. Download the installer from [Releases](../../releases):
+   - `Athletic_Game-v1.0.1-installer-64bit.exe` — for 64-bit Windows (most PCs)
+   - `Athletic_Game-v1.0.1-installer-32bit.exe` — for 32-bit Windows
+2. Run it. The installer language follows your Windows display language (Japanese if unsupported) and can be changed on the first screen (Japanese / English / Korean / Simplified Chinese / Traditional Chinese).
+3. Defaults: **Install for all users** = on, **Create a desktop shortcut** = off, location = `<system drive>:\Program Files\Athletic-Game\` (changeable).
+   - Installing for all users or into a protected folder such as Program Files needs administrator rights. In that case a UAC shield icon appears on the Install button and Windows asks for confirmation. Uncheck "Install for all users" and pick a folder you own (default `%LOCALAPPDATA%\Programs\Athletic-Game`) to install without administrator rights.
+4. Connect your Pro Controller (USB or Bluetooth) and start **Athletic Game** from the Start menu.
 
-Requirements: Windows 10/11, 64-bit.
+Requirements: Windows 10/11. A portable zip (`AthleticGame-v1.0-win64.zip`) is still available in release v1.0.
 
 ## Stages
 
@@ -42,6 +46,6 @@ The controller rumbles on success and failure.
 
 1. Install Unity 6000.0.62f1 (Unity 2022.3 LTS or later should also work).
 2. Open this repository as a Unity project (the Input System package is installed automatically).
-3. Press Play, or run `Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildWindows` to build into `Build/AthleticGame/`.
+3. Press Play, or run `Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildWindows64` to build into `Build/win64/`.
 
 Image assets live in `Assets/Resources/Sprites/` and can be replaced with files of the same name. They can be regenerated with `python Tools/make_assets.py` (requires Pillow).

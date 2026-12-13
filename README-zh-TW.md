@@ -6,13 +6,17 @@
 
 > 本作為非官方的同人作品，與任何電視節目或電視台皆無關聯。
 
-## 下載與執行
+## 下載與安裝
 
-1. 從 [Releases](../../releases) 下載 `AthleticGame-v1.0-win64.zip`。
-2. 將 zip 完整解壓縮到資料夾中（請勿直接在壓縮檔內執行 exe）。
-3. 連接 Pro 控制器（USB 或藍牙），然後執行 `AthleticGame.exe`。
+1. 從 [Releases](../../releases) 下載安裝程式：
+   - `Athletic_Game-v1.0.1-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
+   - `Athletic_Game-v1.0.1-installer-32bit.exe` — 適用於 32 位元 Windows
+2. 執行安裝程式。安裝語言會自動依 Windows 顯示語言決定（不支援時為日文），可在第一個畫面變更（日本語 / English / 한국어 / 简体中文 / 繁體中文）。
+3. 預設設定：**為所有使用者安裝** = 開啟，**建立桌面捷徑** = 關閉，安裝位置 = `<系統磁碟>:\Program Files\Athletic-Game\`（可變更）。
+   - 為所有使用者安裝，或安裝到 Program Files 等受保護的資料夾，需要系統管理員權限。此時安裝按鈕上會顯示 UAC 盾牌圖示，Windows 會顯示確認視窗。取消勾選「為所有使用者安裝」並選擇自己有寫入權限的資料夾（預設 `%LOCALAPPDATA%\Programs\Athletic-Game`），即可不需系統管理員權限安裝。
+4. 連接 Pro 控制器（USB 或藍牙），從開始功能表執行 **Athletic Game**。
 
-執行環境：Windows 10/11（64 位元）
+執行環境：Windows 10/11。v1.0 中仍保留原本的 zip 版（`AthleticGame-v1.0-win64.zip`）。
 
 ## 關卡
 
@@ -42,6 +46,6 @@
 
 1. 安裝 Unity 6000.0.62f1（預計 Unity 2022.3 LTS 及以上版本也可執行）。
 2. 將本儲存庫作為 Unity 專案開啟（Input System 套件會自動安裝）。
-3. 按下播放執行，或執行 `Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildWindows` 建置到 `Build/AthleticGame/`。
+3. 按下播放執行，或執行 `Unity -batchmode -quit -projectPath . -executeMethod BuildScript.BuildWindows64` 建置到 `Build/win64/`。
 
 圖片素材位於 `Assets/Resources/Sprites/`，可用同名檔案替換。也可透過 `python Tools/make_assets.py`（需要 Pillow）重新產生。
