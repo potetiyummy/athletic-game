@@ -87,15 +87,24 @@ public class S1 : Stage
 // 2. ログバランス : 左スティックでバランス
 public class S2 : Stage
 {
-    float th, om, t; const float need = 14f;
-    public S2() { name = "ログバランス"; limit = 25; hint = new[] { "左スティックで体勢を立て直せ！", "傾いている方向にスティックを倒すと戻る。14秒耐えれば突破" }; }
-    public override void Init() { th = 0.05f; om = 0; t = 0; }
+    float th, om, t, dz; const float need = 14f;
+    const float DeadZone = 0.6f;   // ゲージの赤い範囲 (|傾き| がこれ以上)
+    const float DeadLimit = 3f;    // デッドゾーンに居続けてよい秒数
+    const float Fall = 0.85f;      // ここまで傾くと即落下
+    public S2() { name = "ログバランス"; limit = 25; hint = new[] { "左スティックで体勢を立て直せ！", "傾いている方向にスティックを倒すと戻る。赤いゾーンに3秒いるとアウト。14秒耐えれば突破" }; }
+    public override void Init() { th = 0.05f; om = 0; t = 0; dz = 0; }
     public override void Update(float dt)
     {
         t += dt;
         float a = 2.4f * th + 1.6f * Mathf.Sin(t * 2.1f) + 1.1f * Mathf.Sin(t * 3.7f + 1) * (t / need + 0.3f) - 7.5f * G.sx;
         om += a * dt; om *= 1 - 0.9f * dt; th += om * dt;
-        if (Mathf.Abs(th) > 0.85f) { G.Fail("バランスを崩した！"); return; }
+        if (Mathf.Abs(th) > Fall) { G.Fail("バランスを崩した！"); return; }
+        if (Mathf.Abs(th) >= DeadZone)
+        {
+            dz += dt;
+            if (dz >= DeadLimit) { G.Fail("デッドゾーンに3秒…バランスを崩した！"); return; }
+        }
+        else dz = 0;
         if (t >= need) G.Clear();
     }
     public override void Draw()
@@ -112,8 +121,15 @@ public class S2 : Stage
         }
         D.Ninja(cx, cy - r + 4 + G.Fo(), th * 1.3f, 0.3f, 1);
         D.FillRect(280, 70, 400, 16, new Color(0, 0, 0, 0.5f));
-        D.FillRect(280, 70, 60, 16, new Color(1, 0.35f, 0.35f, 0.5f)); D.FillRect(620, 70, 60, 16, new Color(1, 0.35f, 0.35f, 0.5f));
-        D.FillRect(480 + th / 0.85f * 200 - 4, 64, 8, 28, Color.white);
+        float zw = 200f - DeadZone / Fall * 200f;   // 赤ゾーンの幅
+        D.FillRect(280, 70, zw, 16, new Color(1, 0.35f, 0.35f, 0.5f)); D.FillRect(680 - zw, 70, zw, 16, new Color(1, 0.35f, 0.35f, 0.5f));
+        D.FillRect(480 + th / Fall * 200 - 4, 64, 8, 28, Color.white);
+        if (dz > 0)
+        {
+            float left = Mathf.Max(0, DeadLimit - dz);
+            D.Bar(380, 126, 200, 10, left / DeadLimit, Hx("#ff5a5a"));
+            D.Txt("DANGER  " + left.ToString("0.0"), 480, 156, 24, Hx("#ff5a5a"));
+        }
         D.Bar(280, 102, 400, 10, t / need, Hx("#4ade80"));
         D.Txt("BALANCE", 480, 62, 14, Hx("#9fd0ff"));
     }

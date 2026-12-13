@@ -1,6 +1,6 @@
 """Build the Windows installers with NSIS.
 
-    python Installer/build.py --nsis <path-to-makensis.exe> [--version 1.0.1]
+    python Installer/build.py --nsis <path-to-makensis.exe> [--version 1.0.2]
 
 Expects the Unity player builds in Build/win64 and Build/win32
 (see Assets/Editor/BuildScript.cs). Output: Build/installers/
@@ -13,7 +13,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--nsis', default='makensis')
-    ap.add_argument('--version', default='1.0.1')
+    ap.add_argument('--version', default='1.0.2')
     a = ap.parse_args()
 
     out_dir = os.path.join(ROOT, 'Build', 'installers')
