@@ -2,15 +2,15 @@
 
 [English](README-en.md) | [日本語](README-ja.md) | [한국어](README-ko.md) | [简体中文](README-zh-CN.md) | [繁體中文](README-zh-TW.md)
 
-一款适用于 Windows 的六关障碍赛游戏，支持使用任天堂 Switch Pro 手柄（也可使用键盘）游玩。一次性通过所有关卡，成为完全征服者。使用 Unity 制作。
+一款适用于 Windows 的十关障碍赛游戏，支持使用任天堂 Switch Pro 手柄（也可使用键盘）游玩。一次性通过所有关卡，成为完全征服者。使用 Unity 制作。
 
 > 本作为非官方的同人作品，与任何电视节目或电视台均无关联。
 
 ## 下载与安装
 
 1. 从 [Releases](../../releases) 下载安装程序：
-   - `Athletic_Game-v1.0.6-installer-64bit.exe` — 适用于 64 位 Windows（大多数电脑）
-   - `Athletic_Game-v1.0.6-installer-32bit.exe` — 适用于 32 位 Windows
+   - `Athletic_Game-v1.0.7-installer-64bit.exe` — 适用于 64 位 Windows（大多数电脑）
+   - `Athletic_Game-v1.0.7-installer-32bit.exe` — 适用于 32 位 Windows
 2. 运行安装程序。安装语言会自动跟随 Windows 显示语言（不支持时为日语），可在第一个界面更改（日本語 / English / 한국어 / 简体中文 / 繁體中文）。
 3. 默认设置：**为所有用户安装** = 开启，**创建桌面快捷方式** = 关闭，安装位置 = `<系统盘>:\Program Files\Athletic-Game\`（可更改）。
    - 为所有用户安装，或安装到 Program Files 等受保护的文件夹，需要管理员权限。此时安装按钮上会显示 UAC 盾牌图标，Windows 会弹出确认窗口。取消勾选“为所有用户安装”并选择自己有写入权限的文件夹（默认 `%LOCALAPPDATA%\Programs\Athletic-Game`），即可无需管理员权限安装。
@@ -34,6 +34,10 @@
 | 4 | 跳跃悬挂 | 在摆锤到达前方最高点的瞬间按下按钮 |
 | 5 | 反弯墙 | 交替连按 L/R 加速，在绿色区域起跳，最后连按攀爬 |
 | 6 | 绳索攀爬 | 交替连按 L/R 向上攀爬，同一侧重复按会消耗握力 |
+| 7 | 逆向传送带 | 交替连按 L/R 逆着传送带奔跑，用 A 键跳过栏架 |
+| 8 | 跳跃蜘蛛 | 按住 L+R 撑住墙壁并向上拨动摇杆攀登，遇风用摇杆稳住 |
+| 9 | 飞龙滑翔 | 沿滑轨下滑时用摇杆摆动身体，在合适的时机松手落到远处的平台 |
+| 10 | 举墙 | 连按 A 键抬起墙壁，并用摇杆从下方钻过 |
 
 失败后将从该关卡开头重新开始。最佳成绩仅在无续关通关时保存。
 

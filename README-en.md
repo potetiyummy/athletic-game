@@ -2,15 +2,15 @@
 
 [English](README-en.md) | [日本語](README-ja.md) | [한국어](README-ko.md) | [简体中文](README-zh-CN.md) | [繁體中文](README-zh-TW.md)
 
-A six-stage obstacle-course game for Windows, playable with a Nintendo Switch Pro Controller (or the keyboard). Clear every stage in one run to become the champion. Made with Unity.
+A ten-stage obstacle-course game for Windows, playable with a Nintendo Switch Pro Controller (or the keyboard). Clear every stage in one run to become the champion. Made with Unity.
 
 > This is an unofficial fan-made game. It is not affiliated with or endorsed by any TV show or broadcaster.
 
 ## Download & install
 
 1. Download the installer from [Releases](../../releases):
-   - `Athletic_Game-v1.0.6-installer-64bit.exe` — for 64-bit Windows (most PCs)
-   - `Athletic_Game-v1.0.6-installer-32bit.exe` — for 32-bit Windows
+   - `Athletic_Game-v1.0.7-installer-64bit.exe` — for 64-bit Windows (most PCs)
+   - `Athletic_Game-v1.0.7-installer-32bit.exe` — for 32-bit Windows
 2. Run it. The installer language follows your Windows display language (Japanese if unsupported) and can be changed on the first screen (Japanese / English / Korean / Simplified Chinese / Traditional Chinese).
 3. Defaults: **Install for all users** = on, **Create a desktop shortcut** = off, location = `<system drive>:\Program Files\Athletic-Game\` (changeable).
    - Installing for all users or into a protected folder such as Program Files needs administrator rights. In that case a UAC shield icon appears on the Install button and Windows asks for confirmation. Uncheck "Install for all users" and pick a folder you own (default `%LOCALAPPDATA%\Programs\Athletic-Game`) to install without administrator rights.
@@ -34,6 +34,10 @@ Commentary & 3D replay: a Zundamon commentary reacts to your play (subtitles + v
 | 4 | Jump Hang | Press the button when the swing reaches its forward peak |
 | 5 | Warped Wall | Alternate L/R to build speed, jump in the green zone, then mash to climb |
 | 6 | Rope Climb | Alternate L/R to climb; repeating one side drains your grip |
+| 7 | Reverse Conveyor | Alternate L/R to run against the belt; jump hurdles with the A button |
+| 8 | Jumping Spider | Hold L+R to brace the wall and flick the stick up; lean into the wind gusts |
+| 9 | Dragon Glider | Swing with the stick while sliding down the rail, release at the right moment to land on the far platform |
+| 10 | Wall Lifting | Mash the A button to lift the walls and slip under them with the stick |
 
 Failing returns you to the start of that stage. Your best time is saved only for runs without continues.
 

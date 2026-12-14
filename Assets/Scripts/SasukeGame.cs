@@ -20,7 +20,7 @@ public partial class SasukeGame : MonoBehaviour
     }
 
     // ---------------- Input ----------------
-    public float sx, sy; public bool act, actP, actR, lP, rP, startP;
+    public float sx, sy; public bool act, actP, actR, lP, rP, startP, lH, rH;
     bool pvAct, pvL, pvR, pvSt;
     Gamepad pad;
     static float Dz(float v) { return Mathf.Abs(v) < 0.25f ? 0f : v; }
@@ -52,7 +52,7 @@ public partial class SasukeGame : MonoBehaviour
         }
         sx = x; sy = y;
         actP = a && !pvAct; actR = !a && pvAct; lP = l && !pvL; rP = r && !pvR; startP = st && !pvSt;
-        act = a; pvAct = a; pvL = l; pvR = r; pvSt = st;
+        act = a; pvAct = a; pvL = l; pvR = r; pvSt = st; lH = l; rH = r;
     }
 
     float rumbleEnd;
@@ -115,14 +115,14 @@ public partial class SasukeGame : MonoBehaviour
         D = new Gfx(gameObject);
         InitVoice(); InitSelfTest();
         best = PlayerPrefs.GetFloat("sasukeBest", 0f);
-        stages = new Stage[] { new S1(), new S2(), new S3(), new S4(), new S5(), new S6() };
+        stages = new Stage[] { new S1(), new S2(), new S3(), new S4(), new S5(), new S6(), new S7(), new S8(), new S9(), new S10() };
         StartCoroutine(CheckUpdate());   // 起動時の更新確認
     }
 
     void Update()
     {
         float dt = Mathf.Min(0.05f, Time.deltaTime); clock += dt;
-        Poll();
+        Poll(); BotInput();
         if (rumbleEnd > 0 && Time.time > rumbleEnd) { rumbleEnd = 0; try { if (pad != null) pad.SetMotorSpeeds(0, 0); } catch { } }
         D.Recording = state == St.Play || state == St.FailAnim || state == St.ClearAnim;
         CommentaryStep(dt);
@@ -166,7 +166,7 @@ public partial class SasukeGame : MonoBehaviour
     {
         var s = stages[idx];
         D.FillRect(0, 0, W, 46, new Color(0, 0, 0, 0.5f));
-        D.Txt("STAGE " + (idx + 1) + "/6  " + s.name, 14, 30, 20, Hx("#ffd24a"), 0);
+        D.Txt("STAGE " + (idx + 1) + "/" + stages.Length + "  " + s.name, 14, 30, 20, Hx("#ffd24a"), 0);
         bool showSt = state == St.Play || state == St.FailAnim || state == St.Over;
         D.Txt("TOTAL " + Fmt(total + (showSt ? stTime : 0)), W / 2 + 40, 30, 18, Hx("#9fd0ff"));
         float t = Mathf.Max(0, s.limit - stTime);
@@ -189,7 +189,7 @@ public partial class SasukeGame : MonoBehaviour
         {
             D.Bg(); D.Water();
             D.Txt("ATHLETIC GAME", W / 2, 190, 76, Hx("#ff8a1f"));
-            D.Txt("～ 完全制覇への6ステージ ～", W / 2, 235, 24, Hx("#ffd24a"));
+            D.Txt("～ 完全制覇への" + stages.Length + "ステージ ～", W / 2, 235, 24, Hx("#ffd24a"));
             D.Txt(pad != null ? "接続中: " + pad.displayName : "コントローラーのボタンを押して接続 (キーボードでも遊べます)", W / 2, 300, 18, pad != null ? Hx("#4ade80") : Hx("#9fd0ff"));
             D.Txt("Aボタン / Space でスタート", W / 2, 400 + Mathf.Sin(clock * 5) * 3, 28, Color.white);
             if (best > 0) D.Txt("BEST  " + Fmt(best), W / 2, 450, 22, Hx("#ffd24a"));

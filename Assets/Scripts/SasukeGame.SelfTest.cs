@@ -5,11 +5,16 @@ using UnityEngine;
 
 public partial class SasukeGame
 {
-    string stDir; float stT; int stStep, stIdx = 1;
+    string stDir; float stT; int stStep, stIdx = 1; bool botOn; float botAcc; public bool botFlip;
+
+    // 自動操縦用: period 秒ごとに true を返し、botFlip を反転
+    public bool botTick(float period) { botAcc += Time.deltaTime; if (botAcc < period) return false; botAcc -= period; botFlip = !botFlip; return true; }
+    void BotInput() { if (botOn && state == St.Play) stages[idx].Bot(); }
 
     void InitSelfTest()
     {
         var a = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-bot") botOn = true;
         for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-selftest") { stDir = a[i + 1]; Directory.CreateDirectory(stDir); if (i + 2 < a.Length) int.TryParse(a[i + 2], out stIdx); }
     }
 
@@ -17,6 +22,7 @@ public partial class SasukeGame
     {
         if (stDir == null) return;
         stT += dt;
+        if (botOn) { BotStep(); return; }
         if (stStep == 0 && stT > 1f) { stStep = 1; state = St.Title; idx = stIdx; total = 0; cont = 0; EnterIntro(); }
         else if (stStep == 1 && stT > 2f) { stStep = 2; StartStage(); }
         else if (stStep == 2 && stT > 5f) { stStep = 3; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "play.png")); }
@@ -25,5 +31,22 @@ public partial class SasukeGame
         else if (stStep == 5 && stT > 8.5f) { stStep = 6; StartReplay(); ryaw = 0.75f; rpitch = 0.35f; }
         else if (stStep == 6 && stT > 11f) { stStep = 7; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "replay.png")); }
         else if (stStep == 7 && stT > 12f) { File.WriteAllText(Path.Combine(stDir, "done.txt"), "frames=" + D.Frames.Count + " voiceLines=" + vlines.Count + " failClip=" + (Resources.Load<AudioClip>("Voice/fail") != null ? Resources.Load<AudioClip>("Voice/fail").length.ToString("0.00") : "none")); Application.Quit(); }
+    }
+
+    // -bot: ステージごとの自動操縦でクリアできるか確認する (結果と画面を保存)
+    float botStart; int botShot;
+    void BotStep()
+    {
+        if (stStep == 0 && stT > 1f) { stStep = 1; state = St.Title; idx = stIdx; total = 0; cont = 0; EnterIntro(); }
+        else if (stStep == 1 && stT > 1.5f) { stStep = 2; StartStage(); botStart = stT; }
+        else if (stStep == 2)
+        {
+            float t = stT - botStart;
+            if (botShot == 0 && t > 3f) { botShot = 1; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "play.png")); }
+            if (state != St.Play) { stStep = 3; botStart = stT; File.WriteAllText(Path.Combine(stDir, "result.txt"), "state=" + state + " time=" + t.ToString("0.0") + " msg=" + msg); ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "end.png")); }
+        }
+        else if (stStep == 3 && stT > botStart + 0.5f) { stStep = 4; StartReplay(); ryaw = 0.75f; rpitch = 0.35f; botStart = stT; }
+        else if (stStep == 4 && stT > botStart + 1.5f) { stStep = 5; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "replay.png")); botStart = stT; }
+        else if (stStep == 5 && stT > botStart + 0.7f) { File.WriteAllText(Path.Combine(stDir, "done.txt"), "frames=" + D.Frames.Count); Application.Quit(); }
     }
 }

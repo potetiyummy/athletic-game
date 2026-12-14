@@ -21,10 +21,12 @@ public partial class SasukeGame
     [System.Serializable] class UpManifest { public string source; public string installer_min; }
 
     [System.Serializable] class GhAsset { public string name; public string browser_download_url; public string digest; }
-    [System.Serializable] class GhRelease { public string tag_name; public bool draft; public GhAsset[] assets; }
+    [System.Serializable] class GhRelease { public string tag_name; public bool draft, prerelease; public GhAsset[] assets; }
     [System.Serializable] class GhList { public GhRelease[] items; }
 
     string upTag, upUrl, upName, upDigest, upError = "";
+    bool upPre;   // pre-release は通知に「Preview」を付ける
+    string UpLabel { get { return upTag + (upPre ? " Preview" : ""); } }
     int upSel, upPrevDir;
     float upProgress;
     bool upCancel;
@@ -93,7 +95,7 @@ public partial class SasukeGame
         }
         if (best == null || PlayerPrefs.GetString("skipVersion", "") == best.tag_name) { state = St.Title; yield break; }
 
-        upTag = best.tag_name; upUrl = bestAsset.browser_download_url; upName = bestAsset.name; upDigest = bestAsset.digest;
+        upTag = best.tag_name; upPre = best.prerelease; upUrl = bestAsset.browser_download_url; upName = bestAsset.name; upDigest = bestAsset.digest;
         upSel = 0; upPrevDir = 0; state = St.UpdatePrompt;
     }
 
@@ -181,7 +183,7 @@ public partial class SasukeGame
                 D.Txt("Aボタンでスキップ", W / 2, 400, 16, Hx("#9fd0ff"));
                 break;
             case St.UpdatePrompt:
-                D.Txt("新しいバージョン " + upTag + " があります", W / 2, 305, 30, Color.white);
+                D.Txt("新しいバージョン " + UpLabel + " があります", W / 2, 305, 30, Color.white);
                 D.Txt("現在のバージョン: v" + Application.version, W / 2, 335, 18, Hx("#9fd0ff"));
                 Button(W / 2 - 285, 358, 240, 52, "更新", upSel == 0);
                 Button(W / 2 - 15, 358, 300, 52, "このバージョンをスキップ", upSel == 1);
