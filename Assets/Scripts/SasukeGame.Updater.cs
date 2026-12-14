@@ -81,7 +81,7 @@ public partial class SasukeGame
         try { list = JsonUtility.FromJson<GhList>("{\"items\":" + json + "}"); } catch { }
         if (list == null || list.items == null) { state = St.Title; yield break; }
 
-        string suffix = "-installer-" + (System.IntPtr.Size == 8 ? "64" : "32") + "bit.exe";
+        string suffix = "-app-" + (System.IntPtr.Size == 8 ? "64" : "32") + "bit.zip";
         System.Version bestV = cur; GhRelease best = null; GhAsset bestAsset = null;
         foreach (var r in list.items)
         {
@@ -101,36 +101,26 @@ public partial class SasukeGame
 
     void UpdateFail(string msg) { upError = msg; state = St.UpdateError; }
 
+    // 「更新」: ゲームを閉じて、ゲームとは別の小さな更新ツール (AthleticUpdater.exe) に任せる。
+    // ツールが 最新版の確認 → ダウンロード → 検証 → 違うファイルだけ置き換え → ゲーム再起動 まで行う。
     IEnumerator DoUpdate()
     {
         state = St.Downloading; upProgress = 0;
-        string path = Path.Combine(Path.GetTempPath(), upName);
-        var req = new UnityWebRequest(upUrl, UnityWebRequest.kHttpVerbGET);
-        req.downloadHandler = new DownloadHandlerFile(path) { removeFileOnAbort = true };
-        req.SetRequestHeader("User-Agent", "AthleticGame-Updater");
-        var op = req.SendWebRequest();
-        while (!op.isDone) { upProgress = req.downloadProgress; yield return null; }
-        bool ok = req.result == UnityWebRequest.Result.Success; req.Dispose();
-        if (!ok) { UpdateFail("ダウンロードに失敗しました。"); yield break; }
-
-        // GitHub が付ける SHA-256 と照合 (改ざん・破損の検出)
-        if (!string.IsNullOrEmpty(upDigest) && upDigest.StartsWith("sha256:"))
-        {
-            string expect = upDigest.Substring(7).ToLowerInvariant(), actual;
-            using (var sha = System.Security.Cryptography.SHA256.Create())
-            using (var fs = File.OpenRead(path))
-                actual = System.BitConverter.ToString(sha.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
-            if (actual != expect) { try { File.Delete(path); } catch { } UpdateFail("ダウンロードしたファイルの検証に失敗しました。"); yield break; }
-        }
-
+        yield return null;
+        string dir = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+        string tool = Path.Combine(dir, "AthleticUpdater.exe");
+        if (!File.Exists(tool)) { UpdateFail("更新ツールが見つかりません。最新のインストーラーで入れ直してください。"); yield break; }
         bool started = false;
         try
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = path, UseShellExecute = true });
+            string exe = Path.GetFileName(System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName);
+            string args = "--dir \"" + dir + "\" --arch " + (System.IntPtr.Size == 8 ? "64" : "32") + " --pid " + System.Diagnostics.Process.GetCurrentProcess().Id
+                        + " --tag \"" + upTag + "\" --exe \"" + exe + "\"";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo { FileName = tool, Arguments = args, UseShellExecute = false });
             started = true;
         }
         catch { }
-        if (!started) { UpdateFail("インストーラーを起動できませんでした。"); yield break; }
+        if (!started) { UpdateFail("更新ツールを起動できませんでした。"); yield break; }
         upProgress = 1;
         Application.Quit();
     }
@@ -190,7 +180,7 @@ public partial class SasukeGame
                 D.Txt("←→ で選択 / Aボタンで決定", W / 2, 440, 16, Hx("#9fd0ff"));
                 break;
             case St.Downloading:
-                D.Txt("更新プログラムをダウンロードしています... " + Mathf.RoundToInt(upProgress * 100) + "%", W / 2, 345, 26, Color.white);
+                D.Txt("更新ツールを起動しています...", W / 2, 345, 26, Color.white);
                 D.Bar(W / 2 - 200, 375, 400, 14, upProgress, Hx("#4ade80"));
                 break;
             case St.UpdateError:
