@@ -528,13 +528,13 @@ public class S10 : Stage
 {
     static readonly float[] Panels = { 330f, 540f, 750f };
     const float Half = 48f, Need = 0.57f;
-    float x, h;
+    float x, h; bool botGo;
     public S10() { name = "ウォールリフティング"; limit = 18; hint = new[] { "下ボタン(A)を連打して壁を持ち上げろ！手を止めると落ちてくる", "持ち上げたまま左スティックで右へ進み、3枚の壁をくぐり抜けろ" }; }
-    public override void Init() { x = 110; h = 0; }
+    public override void Init() { x = 110; h = 0; botGo = false; }
     public override void Update(float dt)
     {
-        if (G.actP) { h = Mathf.Min(1, h + 0.16f); G.Beep(300 + h * 500, 0.03f, 1, 0.04f); }
-        h = Mathf.Max(0, h - 0.9f * dt);
+        if (G.actP) { h = Mathf.Min(1, h + 0.25f); G.Beep(300 + h * 500, 0.03f, 1, 0.04f); }
+        h = Mathf.Max(0, h - 0.75f * dt);   // 1秒に約3回の連打で壁を保てる
         x += G.sx * 130f * dt; x = Mathf.Clamp(x, 60, 900);
         foreach (var px in Panels) if (Mathf.Abs(x - px) < Half && h < Need) { G.Fail("壁に押しつぶされた！"); return; }
         if (x >= 880) G.Clear();
@@ -558,7 +558,8 @@ public class S10 : Stage
     }
     public override void Bot()
     {
-        G.sx = 1f;
-        if (G.botTick(0.1f)) G.actP = true;
+        if (h >= 0.8f) botGo = true;           // まず壁を持ち上げてから歩き出す
+        G.sx = botGo ? 1f : 0f;
+        if (G.botTick(botGo ? 0.28f : 0.12f)) G.actP = true;   // 歩きながらは約3.5回/秒
     }
 }

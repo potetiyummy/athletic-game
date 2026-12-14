@@ -9,8 +9,8 @@ Nintendo Switch の Pro Controller（キーボードも可）で遊べる、Wind
 ## ダウンロードとインストール
 
 1. [Releases](../../releases) からインストーラーをダウンロードします。
-   - `Athletic_Game-v1.0.9-installer-64bit.exe` — 64bit 版 Windows 用（ほとんどの PC）
-   - `Athletic_Game-v1.0.9-installer-32bit.exe` — 32bit 版 Windows 用
+   - `Athletic_Game-v1.0.10-installer-64bit.exe` — 64bit 版 Windows 用（ほとんどの PC）
+   - `Athletic_Game-v1.0.10-installer-32bit.exe` — 32bit 版 Windows 用
 2. 実行します。インストーラーの言語は Windows の表示言語に自動で合わせます（非対応の言語は日本語）。最初の画面で変更できます（日本語 / English / 한국어 / 简体中文 / 繁體中文）。
 3. 初期設定: **すべてのユーザーにインストールする** = オン、**デスクトップ ショートカットを作成** = オフ、インストール先 = `<システムドライブ>:\Program Files\Athletic-Game\`（変更可）。
    - すべてのユーザー向けや Program Files など保護されたフォルダへのインストールには管理者権限が必要です。その場合、インストールボタンに UAC の盾アイコンが表示され、Windows の確認画面が出ます。「すべてのユーザーにインストールする」をオフにして自分が書き込めるフォルダ（初期値 `%LOCALAPPDATA%\Programs\Athletic-Game`）を選べば、管理者権限なしでインストールできます。
