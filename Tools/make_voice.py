@@ -21,9 +21,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--host', default='http://127.0.0.1:50021')
     ap.add_argument('--speaker', type=int, default=3)   # 3 = ずんだもん (ノーマル)。lines.json の "speaker" で行ごとに上書き (76 = なみだめ)
+    ap.add_argument('--force', action='store_true')   # 既にある wav も作り直す (通常は足りないものだけ生成)
     a = ap.parse_args()
     lines = json.load(open(os.path.join(VOICE, 'lines.json'), encoding='utf-8'))['lines']
     for l in lines:
+        if not a.force and os.path.exists(os.path.join(VOICE, l['key'] + '.wav')):
+            continue
         sp = l.get('speaker', a.speaker)
         q = post('%s/audio_query?speaker=%d&text=%s' % (a.host, sp, urllib.parse.quote(l['text'])))
         qd = json.loads(q)

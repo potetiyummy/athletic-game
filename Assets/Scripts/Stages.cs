@@ -413,8 +413,10 @@ public class S8 : Stage
             if (!up && G.sy < -0.7f) { up = true; p += 1f / steps; G.Beep(420 + p * 400, 0.06f); G.Rumble(0.3f, 60); }
             if (G.sy > -0.25f) up = false;
         }
+        bool warnBefore = Warning;
         if (nextGust > 0) { nextGust -= dt; if (nextGust <= 0) gust = 1.0f; }   // 向きは警告の前に決めてある (警告と同じ向きに吹く)
         else { gust -= dt; if (gust <= 0) { nextGust = Random.Range(1.6f, 2.4f); gdir = Random.value < 0.5f ? -1f : 1f; } }
+        if (!warnBefore && Warning) G.Say("wind");
         if (Blowing && G.sx * gdir < 0.5f) bad += dt; else bad = Mathf.Max(0, bad - dt * 1.5f);
         if (bad > 0.5f) { G.Fail("風に飛ばされた！"); return; }
         if (p >= 0.999f) { p = 1; G.Clear(); }
