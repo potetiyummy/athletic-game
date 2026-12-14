@@ -9,8 +9,8 @@ A six-stage obstacle-course game for Windows, playable with a Nintendo Switch Pr
 ## Download & install
 
 1. Download the installer from [Releases](../../releases):
-   - `Athletic_Game-v1.0.5-installer-64bit.exe` — for 64-bit Windows (most PCs)
-   - `Athletic_Game-v1.0.5-installer-32bit.exe` — for 32-bit Windows
+   - `Athletic_Game-v1.0.6-installer-64bit.exe` — for 64-bit Windows (most PCs)
+   - `Athletic_Game-v1.0.6-installer-32bit.exe` — for 32-bit Windows
 2. Run it. The installer language follows your Windows display language (Japanese if unsupported) and can be changed on the first screen (Japanese / English / Korean / Simplified Chinese / Traditional Chinese).
 3. Defaults: **Install for all users** = on, **Create a desktop shortcut** = off, location = `<system drive>:\Program Files\Athletic-Game\` (changeable).
    - Installing for all users or into a protected folder such as Program Files needs administrator rights. In that case a UAC shield icon appears on the Install button and Windows asks for confirmation. Uncheck "Install for all users" and pick a folder you own (default `%LOCALAPPDATA%\Programs\Athletic-Game`) to install without administrator rights.
@@ -21,6 +21,8 @@ Requirements: Windows 10/11. A portable zip (`AthleticGame-v1.0-win64.zip`) is s
 Update check: on startup the game shows "Checking for updates..." and asks GitHub Releases for a newer version. If one exists you can choose **Update** (downloads the matching installer, verifies its SHA-256, and launches it) or **Skip this version**. If you are offline the game just continues.
 
 Distribution: each release contains a tiny installer (`Athletic_Game-v{version}-installer-{32|64}bit.exe`) and the game itself (`Athletic_Game-v{version}-app-{32|64}bit.zip`). The installer always downloads the **latest** app package (SHA-256 verified). Running it again on an existing installation updates in place: install folder, desktop shortcut and user scope stay as they are, only changed files are replaced, and files the game created (e.g. save data) are never touched.
+
+Commentary & 3D replay: a Zundamon commentary reacts to your play (subtitles + voice; press `C` on the title screen to toggle). After a failure or a clear, press R (keyboard: D) to watch a **3D replay**: the stage is rebuilt as 3D models and you can orbit the camera with the stick (L = slow motion, R = pause, A = back). Voice: VOICEVOX:ずんだもん.
 
 ## Stages
 

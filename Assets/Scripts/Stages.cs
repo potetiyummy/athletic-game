@@ -104,12 +104,13 @@ public class S2 : Stage
         if (Mathf.Abs(th) >= DeadZone)
         {
             if (cd > 0) { G.Fail("クールダウン中にデッドゾーンへ…バランスを崩した！"); return; }
+            if (dz == 0) G.Say("dz_in");
             dz += dt;
             if (dz >= DeadLimit) { G.Fail("デッドゾーンに1秒…バランスを崩した！"); return; }
         }
         else
         {
-            if (dz > 0) { dz = 0; cd = Cooldown; }   // 抜け出した → クールダウン開始
+            if (dz > 0) { dz = 0; cd = Cooldown; G.Say("dz_out"); }   // 抜け出した → クールダウン開始
             else if (cd > 0) cd = Mathf.Max(0, cd - dt);
         }
         if (t >= need) G.Clear();
@@ -127,6 +128,7 @@ public class S2 : Stage
             D.Pop();
         }
         D.Ninja(cx, cy - r + 4 + G.Fo(), th * 1.3f, 0.3f, 1);
+        D.Ui = true;
         D.FillRect(280, 70, 400, 16, new Color(0, 0, 0, 0.5f));
         float zw = 200f - DeadZone / Fall * 200f;   // 赤ゾーンの幅
         D.FillRect(280, 70, zw, 16, new Color(1, 0.35f, 0.35f, 0.5f)); D.FillRect(680 - zw, 70, zw, 16, new Color(1, 0.35f, 0.35f, 0.5f));
@@ -181,6 +183,7 @@ public class S3 : Stage
         D.Txt("GOAL", 480, 52, 20, Hx("#ffd24a"));
         if (!D.ImgRect("bar", 270, by - 4, 420, 8)) D.FillRect(270, by - 4, 420, 8, Hx("#ccccdd"));
         D.NinjaHang(480, by + 4 + G.Fo(), 0, needUp ? 10 : -4);
+        D.Ui = true;
         D.Bar(380, 100, 200, 10, lim / 2.6f, lim < 0.7f ? Hx("#ff5a5a") : Hx("#ffd24a"));
         D.Txt(needUp ? "↑ 上に押し上げろ！" : "↓ 下に引け", 480, 92, 18, Color.white);
         D.Txt(r + " / " + top, 840, 120, 36, Color.white);
@@ -221,6 +224,7 @@ public class S4 : Stage
         float a = Ang();
         D.NinjaHang(px, 130 + G.Fo(), G.state == St.FailAnim ? 0 : -a, a * 20);
         bool inWin = a > 0.88f * A;
+        D.Ui = true;
         D.FillRect(330, 490, 300, 14, new Color(0, 0, 0, 0.5f));
         D.FillRect(330 + 300 * (0.5f + 0.88f / 2), 490, 300 * 0.06f, 14, inWin ? Hx("#4ade80") : Hx("#666677"));
         D.FillRect(330 + 300 * (0.5f + a / A / 2) - 3, 484, 6, 26, Color.white);
@@ -286,6 +290,7 @@ public class S5 : Stage
         else if (phase == 1) D.Ninja(px, py + G.Fo(), 0.5f, 0, 2);
         else D.NinjaHang(wx + 112, 128 + (1 - (float)cl / need) * 40 + G.Fo(), 0, 6);
         D.Pop();
+        D.Ui = true;
         if (phase == 0)
         {
             D.Bar(300, 70, 360, 16, s, s >= 0.6f ? Hx("#4ade80") : Hx("#ffd24a"));
@@ -330,6 +335,7 @@ public class S6 : Stage
         D.Txt("BELL", 480, 90, 16, Hx("#ffd24a"));
         float hy = 130 + (1 - p) * 200;
         D.NinjaHang(480 + sw * 3, hy + G.Fo(), sw * 0.06f, sw * 8);
+        D.Ui = true;
         D.FillRect(80, 420 - 300 * grip / 100, 24, 300 * grip / 100, grip < 30 ? Hx("#ff5a5a") : Hx("#4ade80"));
         D.Txt("握力", 92, 108, 16, Hx("#9fd0ff"));
         D.Txt(Mathf.RoundToInt(p * 100) + "%", 840, 200, 40, Color.white);

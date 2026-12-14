@@ -9,8 +9,8 @@
 ## 下載與安裝
 
 1. 從 [Releases](../../releases) 下載安裝程式：
-   - `Athletic_Game-v1.0.5-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
-   - `Athletic_Game-v1.0.5-installer-32bit.exe` — 適用於 32 位元 Windows
+   - `Athletic_Game-v1.0.6-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
+   - `Athletic_Game-v1.0.6-installer-32bit.exe` — 適用於 32 位元 Windows
 2. 執行安裝程式。安裝語言會自動依 Windows 顯示語言決定（不支援時為日文），可在第一個畫面變更（日本語 / English / 한국어 / 简体中文 / 繁體中文）。
 3. 預設設定：**為所有使用者安裝** = 開啟，**建立桌面捷徑** = 關閉，安裝位置 = `<系統磁碟>:\Program Files\Athletic-Game\`（可變更）。
    - 為所有使用者安裝，或安裝到 Program Files 等受保護的資料夾，需要系統管理員權限。此時安裝按鈕上會顯示 UAC 盾牌圖示，Windows 會顯示確認視窗。取消勾選「為所有使用者安裝」並選擇自己有寫入權限的資料夾（預設 `%LOCALAPPDATA%\Programs\Athletic-Game`），即可不需系統管理員權限安裝。
@@ -21,6 +21,8 @@
 更新檢查：啟動時會顯示「正在檢查更新...」，並向 GitHub Releases 查詢新版本。若有新版本，可選擇**更新**（下載對應的安裝程式，驗證 SHA-256 後執行）或**略過此版本**。離線時將直接啟動。
 
 發行結構：每個版本包含一個很小的安裝程式（`Athletic_Game-v{version}-installer-{32|64}bit.exe`）和遊戲本體（`Athletic_Game-v{version}-app-{32|64}bit.zip`）。安裝程式一律下載**最新**版應用程式（驗證 SHA-256）。在已安裝的環境再次執行即為更新：安裝位置、桌面捷徑和適用使用者維持目前設定，只替換有變更的檔案，遊戲產生的檔案（如存檔）不會被更動。
+
+解說與3D回放：毛豆泥（ずんだもん）會依遊戲狀況進行解說（字幕+語音，在標題畫面按 `C` 鍵開關）。失敗或通關後按 R 鍵（鍵盤為 D）可觀看**3D回放**：關卡以3D模型重建，可用搖桿旋轉鏡頭（L=慢動作，R=暫停，A=返回）。語音：VOICEVOX:ずんだもん
 
 ## 關卡
 

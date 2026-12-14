@@ -71,9 +71,33 @@ public class Gfx
     }
 
     // ---- frame ----
-    public void Begin() { UpdateViewport(); n = 0; tn = 0; M = Matrix4x4.identity; stack.Clear(); }
+    public void Begin() { UpdateViewport(); n = 0; tn = 0; M = Matrix4x4.identity; stack.Clear(); cur.Clear(); Ui = false; sup = 0; }
+    // ---- 3Dリプレイ用: 描画命令を 30Hz で記録する (スプライトではなく「何を描いたか」を残す) ----
+    // k: 0=矩形(a,b=x,y c,d=w,h) 1=円(a,b=中心 c=半径) 2=線(a,b→c,d  e=太さ) 3=画像(m=変換 a,b=中心 c,d=幅高 nm=名前)
+    //    5=立ち姿(a,b=足元 c=lean d=crouch e=arms f=leg) 6=ぶら下がり(a,b=手元 c=角度 d=kick)
+    public struct Cmd { public int k; public string nm; public Matrix4x4 m; public float a, b, c, d, e, f; public Color col; }
+    public bool Recording, Ui; int sup;
+    public readonly List<Cmd[]> Frames = new List<Cmd[]>();
+    readonly List<Cmd> cur = new List<Cmd>(); float recT;
+    public Camera Cam { get { return cam; } }
+    public Sprite GetSprite(string name) { return Spr(name); }
+    public void ResetCam()
+    {
+        cam.orthographic = true; cam.orthographicSize = H * U / 2f;
+        cam.transform.position = new Vector3(0, 0, -10); cam.transform.rotation = Quaternion.identity;
+    }
+    bool On { get { return Recording && sup == 0 && !Ui; } }
+    void Rec(int k, string nm, Matrix4x4 m, float a, float b, float c, float d, float e, float f, Color col)
+    {
+        if (On) cur.Add(new Cmd { k = k, nm = nm, m = m, a = a, b = b, c = c, d = d, e = e, f = f, col = col });
+    }
     public void End()
     {
+        if (Recording)
+        {
+            recT += Time.unscaledDeltaTime;
+            if ((Frames.Count == 0 || recT >= 1f / 30f) && Frames.Count < 1800) { recT = 0; Frames.Add(cur.ToArray()); }
+        }
         for (int i = n; i < prevN; i++) pool[i].enabled = false;
         for (int i = tn; i < prevT; i++) tpool[i].gameObject.SetActive(false);
         prevN = n; prevT = tn;
@@ -124,6 +148,7 @@ public class Gfx
     public bool ImgRect(string name, float x, float y, float w, float h, Color? tint = null)
     {
         var s = Spr(name); if (s == null) return false;
+        Rec(3, name, M, x + w / 2f, y + h / 2f, w, h, 0, 0, tint ?? Color.white);
         Place(Get(s), x + w / 2f, y + h / 2f, w, h, tint ?? Color.white); return true;
     }
     // 等倍で描く。(x,y)=画像上の基準点(pvx,pvy は 0..1, 左上原点)の位置。rot はその点まわり
@@ -132,17 +157,21 @@ public class Gfx
         var s = Spr(name); if (s == null) return false;
         float w = s.texture.width / 2f, h = s.texture.height / 2f;
         Push(x, y, rot);
+        Rec(3, name, M, (0.5f - pvx) * w * sx, (0.5f - pvy) * h * sy, w * sx, h * sy, 0, 0, tint ?? Color.white);
         Place(Get(s), (0.5f - pvx) * w * sx, (0.5f - pvy) * h * sy, w * sx, h * sy, tint ?? Color.white);
         Pop(); return true;
     }
 
-    public void FillRect(float x, float y, float w, float h, Color c) { Place(Get(sqr), x + w / 2f, y + h / 2f, w, h, c); }
-    public void Circle(float x, float y, float r, Color c) { Place(Get(cir), x, y, r * 2f, r * 2f, c); }
+    public void FillRect(float x, float y, float w, float h, Color c) { Rec(0, null, M, x, y, w, h, 0, 0, c); Place(Get(sqr), x + w / 2f, y + h / 2f, w, h, c); }
+    public void Circle(float x, float y, float r, Color c) { Rec(1, null, M, x, y, r, 0, 0, 0, c); Place(Get(cir), x, y, r * 2f, r * 2f, c); }
     public void Line(float x1, float y1, float x2, float y2, float wd, Color c)
     {
+        Rec(2, null, M, x1, y1, x2, y2, wd, 0, c);
+        sup++;
         float dx = x2 - x1, dy = y2 - y1, len = Mathf.Sqrt(dx * dx + dy * dy);
         if (len > 0.01f) { Push(x1, y1, Mathf.Atan2(dy, dx)); FillRect(0, -wd / 2f, len, wd, c); Pop(); }
         Circle(x1, y1, wd / 2f, c); Circle(x2, y2, wd / 2f, c);
+        sup--;
     }
 
     // al: 0=左 1=中央 2=右。y は文字のおおよその基準線
@@ -167,10 +196,12 @@ public class Gfx
 
     public void Bar(float x, float y, float w, float h, float v, Color c)
     {
+        sup++;
         FillRect(x, y, w, h, new Color(0, 0, 0, 0.55f));
         FillRect(x, y, w * Mathf.Clamp01(v), h, c);
         FillRect(x, y, w, 2, Color.white); FillRect(x, y + h - 2, w, 2, Color.white);
         FillRect(x, y, 2, h, Color.white); FillRect(x + w - 2, y, 2, h, Color.white);
+        sup--;
     }
 
     // ---- stage art ----
@@ -197,6 +228,11 @@ public class Gfx
     // 立ち姿: 足元 (x,y)。arms: 0=下 1=横 2=上
     public void Ninja(float x, float y, float lean = 0, float crouch = 0, int arms = 0, float leg = float.NaN)
     {
+        Rec(5, null, M, x, y, lean, crouch, arms, leg, Color.white);
+        sup++; NinjaDraw(x, y, lean, crouch, arms, leg); sup--;
+    }
+    void NinjaDraw(float x, float y, float lean, float crouch, int arms, float leg)
+    {
         bool run = !float.IsNaN(leg);
         string nm = run ? (Mathf.Sin(leg) > 0 ? "ninja_run1" : "ninja_run2") : crouch > 0.5f ? "ninja_crouch" : arms == 1 ? "ninja_out" : arms == 2 ? "ninja_up" : "ninja_stand";
         if (Img(nm, x, y, 0.5f, 142f / 150f, run ? 0f : lean * 0.3f)) return;
@@ -219,6 +255,11 @@ public class Gfx
     }
     // ぶら下がり姿: 手元 (x,y)
     public void NinjaHang(float x, float y, float ang = 0, float kick = 0)
+    {
+        Rec(6, null, M, x, y, ang, kick, 0, 0, Color.white);
+        sup++; NinjaHangDraw(x, y, ang, kick); sup--;
+    }
+    void NinjaHangDraw(float x, float y, float ang, float kick)
     {
         if (Img(kick > 3f ? "ninja_hang_b" : "ninja_hang_a", x, y, 0.5f, 6f / 130f, ang)) return;
         Push(x, y, ang);

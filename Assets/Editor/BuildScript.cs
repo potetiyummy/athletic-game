@@ -8,7 +8,7 @@ using UnityEngine;
 // Unity -batchmode -quit -executeMethod BuildScript.BuildWindows64   (or BuildWindows32)
 public static class BuildScript
 {
-    public const string Version = "1.0.5";
+    public const string Version = "1.0.6";
 
     public static void BuildWindows64() { Build(BuildTarget.StandaloneWindows64, "Build/win64"); }
     public static void BuildWindows32() { Build(BuildTarget.StandaloneWindows, "Build/win32"); }
@@ -21,8 +21,19 @@ public static class BuildScript
         return fallback;
     }
 
+    // 3Dリプレイが使うマテリアル。Resources に置いて Standard シェーダーをビルドに含める
+    static void EnsureMaterials()
+    {
+        const string path = "Assets/Resources/Mat/Lit.mat";
+        if (File.Exists(path)) return;
+        Directory.CreateDirectory("Assets/Resources/Mat");
+        var m = new Material(Shader.Find("Standard")); m.SetFloat("_Glossiness", 0.25f); m.SetFloat("_Metallic", 0f);
+        AssetDatabase.CreateAsset(m, path); AssetDatabase.SaveAssets();
+    }
+
     static void Build(BuildTarget target, string dir)
     {
+        EnsureMaterials();
         dir = Arg("-buildDir", dir);
         Directory.CreateDirectory("Assets/Scenes");
         var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);

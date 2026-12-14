@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static Gfx;
 
-public enum St { Title, Intro, Play, FailAnim, Over, ClearAnim, Win, Checking, UpdatePrompt, Downloading, UpdateError }
+public enum St { Title, Intro, Play, FailAnim, Over, ClearAnim, Win, Checking, UpdatePrompt, Downloading, UpdateError, Replay }
 
 public partial class SasukeGame : MonoBehaviour
 {
@@ -90,17 +90,21 @@ public partial class SasukeGame : MonoBehaviour
     {
         if (state != St.Play) return;
         state = St.FailAnim; failT = 0; msg = r; Beep(180, 0.5f, 2, 0.1f); Rumble(1f, 500);
+        if (r.Contains("タイムアップ")) Say("fail_time");
+        else if (r.Contains("デッドゾーン") || r.Contains("クールダウン")) Say("fail_dz");
+        else SayOne("fail", "fail2");
     }
     public void Clear()
     {
         if (state != St.Play) return;
         total += stTime; lastT = stTime; stTime = 0; state = St.ClearAnim; failT = 0; Fanfare(); Rumble(0.7f, 300);
+        if (idx < stages.Length - 1) SayOne("clear", "clear2");
     }
-    void EnterIntro() { state = St.Intro; stTime = 0; stages[idx].Init(); }
-    void StartStage() { state = St.Play; stTime = 0; stages[idx].Init(); }
+    void EnterIntro() { state = St.Intro; stTime = 0; stages[idx].Init(); Say("intro" + (idx + 1)); }
+    void StartStage() { state = St.Play; stTime = 0; stages[idx].Init(); saidHalf = saidHurry = false; D.Frames.Clear(); SayOne("start", "start2"); }
     void Finish()
     {
-        state = St.Win; newBest = false;
+        state = St.Win; newBest = false; Say("win");
         if (cont == 0 && (best <= 0 || total < best)) { best = total; newBest = true; PlayerPrefs.SetFloat("sasukeBest", best); }
     }
 
@@ -109,6 +113,7 @@ public partial class SasukeGame : MonoBehaviour
         I = this; DontDestroyOnLoad(gameObject);
         src = gameObject.AddComponent<AudioSource>();
         D = new Gfx(gameObject);
+        InitVoice(); InitSelfTest();
         best = PlayerPrefs.GetFloat("sasukeBest", 0f);
         stages = new Stage[] { new S1(), new S2(), new S3(), new S4(), new S5(), new S6() };
         StartCoroutine(CheckUpdate());   // 起動時の更新確認
@@ -119,27 +124,36 @@ public partial class SasukeGame : MonoBehaviour
         float dt = Mathf.Min(0.05f, Time.deltaTime); clock += dt;
         Poll();
         if (rumbleEnd > 0 && Time.time > rumbleEnd) { rumbleEnd = 0; try { if (pad != null) pad.SetMotorSpeeds(0, 0); } catch { } }
-        Step(dt);
+        D.Recording = state == St.Play || state == St.FailAnim || state == St.ClearAnim;
+        CommentaryStep(dt);
+        Step(dt); SelfTestStep(dt);
         D.Begin(); Render(); D.End();
     }
 
     void Step(float dt)
     {
         if (UpdateStep()) return;
-        if (startP && state != St.Title) { state = St.Title; return; }
+        if (startP && state != St.Title) { if (state == St.Replay) ExitReplay(); state = St.Title; return; }
         switch (state)
         {
-            case St.Title: if (actP) { idx = 0; total = 0; cont = 0; EnterIntro(); Beep(660, 0.1f); } break;
+            case St.Title:
+                if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame) ToggleCommentary();
+                if (actP) { idx = 0; total = 0; cont = 0; EnterIntro(); Beep(660, 0.1f); } break;
             case St.Intro: if (actP) { StartStage(); Beep(880, 0.15f); } break;
             case St.Play:
                 stTime += dt; stages[idx].Update(dt);
                 if (state == St.Play && stTime >= stages[idx].limit) Fail("タイムアップ！");
                 break;
             case St.FailAnim: failT += dt; if (failT > 1.4f) state = St.Over; break;
-            case St.Over: if (actP) { cont++; EnterIntro(); } break;
+            case St.Over:
+                if (rP) StartReplay();
+                else if (actP) { cont++; EnterIntro(); }
+                break;
+            case St.Replay: ReplayStep(dt); break;
             case St.ClearAnim:
                 failT += dt;
-                if (failT > 1.8f) { if (idx >= stages.Length - 1) Finish(); else { idx++; EnterIntro(); } }
+                if (rP) { StartReplay(); break; }
+                if (failT > 3f) { if (idx >= stages.Length - 1) Finish(); else { idx++; EnterIntro(); } }
                 break;
             case St.Win: if (actP) state = St.Title; break;
         }
@@ -181,10 +195,12 @@ public partial class SasukeGame : MonoBehaviour
             if (best > 0) D.Txt("BEST  " + Fmt(best), W / 2, 450, 22, Hx("#ffd24a"));
             D.Txt("キーボード: ←↑↓→=スティック / Space=ボタン / A,D=L,R / Esc=タイトル", W / 2, 515, 14, Hx("#778899"));
             D.Ninja(W / 2, 372, 0, 0, 2);
+            D.Txt("実況 " + (cmtOn ? "ON" : "OFF") + " (Cキーで切替)　VOICEVOX:ずんだもん", W / 2, 490, 14, Hx("#778899"));
             return;
         }
+        if (state == St.Replay) { RenderReplay(); return; }
         var s = stages[idx];
-        s.Draw(); Hud();
+        s.Draw(); D.Ui = true; Hud();
         if (state == St.Intro)
         {
             Panel(new List<Ln> {
@@ -198,12 +214,13 @@ public partial class SasukeGame : MonoBehaviour
             if (state == St.Over)
             {
                 D.Txt("FAILED", W / 2, 200, 70, Hx("#ff5a5a"));
-                D.Txt("Aボタン: このステージからやり直し　　+ボタン: タイトルへ", W / 2, 400 + Mathf.Sin(clock * 5) * 3, 22, Hx("#ffd24a"));
+                D.Txt("Aボタン: やり直し　　Rボタン(D): 3Dリプレイ　　+ボタン: タイトルへ", W / 2, 400 + Mathf.Sin(clock * 5) * 3, 22, Hx("#ffd24a"));
             }
         }
         else if (state == St.ClearAnim)
         {
             D.Txt("CLEAR!", W / 2, 250, 90, Hx("#ffd24a")); D.Txt("STAGE TIME  " + Fmt(lastT), W / 2, 310, 28, Color.white);
+            if (idx < stages.Length - 1) D.Txt("Rボタン(D): 3Dリプレイ", W / 2, 370, 22, Hx("#9fd0ff"));
         }
         else if (state == St.Win)
         {
@@ -211,5 +228,6 @@ public partial class SasukeGame : MonoBehaviour
             Panel(new List<Ln> { L("完全制覇！", 80, 80, Hx("#ffd24a")), L("TOTAL  " + Fmt(total), 36, 60), L("コンティニュー " + cont + "回", 22, 44, Hx("#9fd0ff")), L(rec, 22, 40, Hx("#ffd24a")) },
                 "Aボタンでタイトルへ");
         }
+        Subtitle();
     }
 }
