@@ -9,8 +9,8 @@ A six-stage obstacle-course game for Windows, playable with a Nintendo Switch Pr
 ## Download & install
 
 1. Download the installer from [Releases](../../releases):
-   - `Athletic_Game-v1.0.3-installer-64bit.exe` — for 64-bit Windows (most PCs)
-   - `Athletic_Game-v1.0.3-installer-32bit.exe` — for 32-bit Windows
+   - `Athletic_Game-v1.0.4-installer-64bit.exe` — for 64-bit Windows (most PCs)
+   - `Athletic_Game-v1.0.4-installer-32bit.exe` — for 32-bit Windows
 2. Run it. The installer language follows your Windows display language (Japanese if unsupported) and can be changed on the first screen (Japanese / English / Korean / Simplified Chinese / Traditional Chinese).
 3. Defaults: **Install for all users** = on, **Create a desktop shortcut** = off, location = `<system drive>:\Program Files\Athletic-Game\` (changeable).
    - Installing for all users or into a protected folder such as Program Files needs administrator rights. In that case a UAC shield icon appears on the Install button and Windows asks for confirmation. Uncheck "Install for all users" and pick a folder you own (default `%LOCALAPPDATA%\Programs\Athletic-Game`) to install without administrator rights.

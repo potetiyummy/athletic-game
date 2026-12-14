@@ -9,8 +9,8 @@
 ## 下載與安裝
 
 1. 從 [Releases](../../releases) 下載安裝程式：
-   - `Athletic_Game-v1.0.3-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
-   - `Athletic_Game-v1.0.3-installer-32bit.exe` — 適用於 32 位元 Windows
+   - `Athletic_Game-v1.0.4-installer-64bit.exe` — 適用於 64 位元 Windows（大多數電腦）
+   - `Athletic_Game-v1.0.4-installer-32bit.exe` — 適用於 32 位元 Windows
 2. 執行安裝程式。安裝語言會自動依 Windows 顯示語言決定（不支援時為日文），可在第一個畫面變更（日本語 / English / 한국어 / 简体中文 / 繁體中文）。
 3. 預設設定：**為所有使用者安裝** = 開啟，**建立桌面捷徑** = 關閉，安裝位置 = `<系統磁碟>:\Program Files\Athletic-Game\`（可變更）。
    - 為所有使用者安裝，或安裝到 Program Files 等受保護的資料夾，需要系統管理員權限。此時安裝按鈕上會顯示 UAC 盾牌圖示，Windows 會顯示確認視窗。取消勾選「為所有使用者安裝」並選擇自己有寫入權限的資料夾（預設 `%LOCALAPPDATA%\Programs\Athletic-Game`），即可不需系統管理員權限安裝。

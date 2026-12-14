@@ -87,12 +87,13 @@ public class S1 : Stage
 // 2. ログバランス : 左スティックでバランス
 public class S2 : Stage
 {
-    float th, om, t, dz; const float need = 14f;
+    float th, om, t, dz, cd; const float need = 14f;
     const float DeadZone = 0.6f;   // ゲージの赤い範囲 (|傾き| がこれ以上)
-    const float DeadLimit = 3f;    // デッドゾーンに居続けてよい秒数
+    const float DeadLimit = 1f;    // デッドゾーンに居続けてよい秒数
+    const float Cooldown = 0.5f;   // デッドゾーンから出た後、再突入すると即アウトになる秒数
     const float Fall = 0.85f;      // ここまで傾くと即落下
-    public S2() { name = "ログバランス"; limit = 25; hint = new[] { "左スティックで体勢を立て直せ！", "傾いている方向にスティックを倒すと戻る。赤いゾーンに3秒いるとアウト。14秒耐えれば突破" }; }
-    public override void Init() { th = 0.05f; om = 0; t = 0; dz = 0; }
+    public S2() { name = "ログバランス"; limit = 25; hint = new[] { "左スティックで体勢を立て直せ！", "傾いている方向にスティックを倒すと戻る。赤いゾーンに1秒いるとアウト。出ても0.5秒は再突入できない。14秒耐えれば突破" }; }
+    public override void Init() { th = 0.05f; om = 0; t = 0; dz = 0; cd = 0; }
     public override void Update(float dt)
     {
         t += dt;
@@ -101,10 +102,15 @@ public class S2 : Stage
         if (Mathf.Abs(th) > Fall) { G.Fail("バランスを崩した！"); return; }
         if (Mathf.Abs(th) >= DeadZone)
         {
+            if (cd > 0) { G.Fail("クールダウン中にデッドゾーンへ…バランスを崩した！"); return; }
             dz += dt;
-            if (dz >= DeadLimit) { G.Fail("デッドゾーンに3秒…バランスを崩した！"); return; }
+            if (dz >= DeadLimit) { G.Fail("デッドゾーンに1秒…バランスを崩した！"); return; }
         }
-        else dz = 0;
+        else
+        {
+            if (dz > 0) { dz = 0; cd = Cooldown; }   // 抜け出した → クールダウン開始
+            else if (cd > 0) cd = Mathf.Max(0, cd - dt);
+        }
         if (t >= need) G.Clear();
     }
     public override void Draw()
@@ -128,7 +134,12 @@ public class S2 : Stage
         {
             float left = Mathf.Max(0, DeadLimit - dz);
             D.Bar(380, 126, 200, 10, left / DeadLimit, Hx("#ff5a5a"));
-            D.Txt("DANGER  " + left.ToString("0.0"), 480, 156, 24, Hx("#ff5a5a"));
+            D.Txt("DANGER  " + left.ToString("0.00"), 480, 156, 24, Hx("#ff5a5a"));
+        }
+        else if (cd > 0)
+        {
+            D.Bar(380, 126, 200, 10, cd / Cooldown, Hx("#facc15"));
+            D.Txt("COOLDOWN  " + cd.ToString("0.00") + "  赤ゾーン禁止", 480, 156, 20, Hx("#facc15"));
         }
         D.Bar(280, 102, 400, 10, t / need, Hx("#4ade80"));
         D.Txt("BALANCE", 480, 62, 14, Hx("#9fd0ff"));
