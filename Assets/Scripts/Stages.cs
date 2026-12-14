@@ -398,7 +398,7 @@ public class S8 : Stage
 {
     float p, t, nextGust, gust, gdir, bad, loose, grace; bool up; const int steps = 13;
     public S8() { name = "ジャンピングスパイダー"; limit = 22; hint = new[] { "L と R を同時に押し続けて壁を突っ張り、左スティックを上に弾いて登れ！", "風が吹いたら、矢印の向きにスティックを倒して踏ん張る。手が離れたら落下" }; }
-    public override void Init() { p = 0; t = 0; nextGust = 2.4f; gust = 0; gdir = 1; bad = 0; loose = 0; grace = 1.2f; up = false; }
+    public override void Init() { p = 0; t = 0; nextGust = 2.4f; gust = 0; gdir = Random.value < 0.5f ? -1f : 1f; bad = 0; loose = 0; grace = 1.2f; up = false; }
     public bool Warning { get { return nextGust < 0.7f && nextGust > 0; } }
     public bool Blowing { get { return gust > 0; } }
     public float Dir { get { return gdir; } }
@@ -413,7 +413,7 @@ public class S8 : Stage
             if (!up && G.sy < -0.7f) { up = true; p += 1f / steps; G.Beep(420 + p * 400, 0.06f); G.Rumble(0.3f, 60); }
             if (G.sy > -0.25f) up = false;
         }
-        if (nextGust > 0) { nextGust -= dt; if (nextGust <= 0) { gust = 1.0f; gdir = Random.value < 0.5f ? -1f : 1f; } }
+        if (nextGust > 0) { nextGust -= dt; if (nextGust <= 0) gust = 1.0f; }   // 向きは警告の前に決めてある (警告と同じ向きに吹く)
         else { gust -= dt; if (gust <= 0) { nextGust = Random.Range(1.6f, 2.4f); gdir = Random.value < 0.5f ? -1f : 1f; } }
         if (Blowing && G.sx * gdir < 0.5f) bad += dt; else bad = Mathf.Max(0, bad - dt * 1.5f);
         if (bad > 0.5f) { G.Fail("風に飛ばされた！"); return; }
