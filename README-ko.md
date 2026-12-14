@@ -9,8 +9,8 @@
 ## 다운로드 및 설치
 
 1. [Releases](../../releases)에서 설치 프로그램을 다운로드합니다.
-   - `Athletic_Game-v1.0.4-installer-64bit.exe` — 64비트 Windows용(대부분의 PC)
-   - `Athletic_Game-v1.0.4-installer-32bit.exe` — 32비트 Windows용
+   - `Athletic_Game-v1.0.5-installer-64bit.exe` — 64비트 Windows용(대부분의 PC)
+   - `Athletic_Game-v1.0.5-installer-32bit.exe` — 32비트 Windows용
 2. 실행합니다. 설치 언어는 Windows 표시 언어에 자동으로 맞춰지며(지원하지 않으면 일본어) 첫 화면에서 바꿀 수 있습니다(日本語 / English / 한국어 / 简体中文 / 繁體中文).
 3. 기본값: **모든 사용자에게 설치** = 켜짐, **바탕 화면 바로 가기 만들기** = 꺼짐, 설치 위치 = `<시스템 드라이브>:\Program Files\Athletic-Game\`(변경 가능).
    - 모든 사용자용 설치나 Program Files 같은 보호된 폴더에 설치하려면 관리자 권한이 필요합니다. 이 경우 설치 버튼에 UAC 방패 아이콘이 표시되고 Windows 확인 창이 나타납니다. "모든 사용자에게 설치"를 끄고 직접 쓸 수 있는 폴더(기본 `%LOCALAPPDATA%\Programs\Athletic-Game`)를 선택하면 관리자 권한 없이 설치할 수 있습니다.

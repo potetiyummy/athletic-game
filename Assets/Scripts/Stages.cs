@@ -91,7 +91,7 @@ public class S2 : Stage
     const float DeadZone = 0.6f;   // ゲージの赤い範囲 (|傾き| がこれ以上)
     const float DeadLimit = 1f;    // デッドゾーンに居続けてよい秒数
     const float Cooldown = 0.5f;   // デッドゾーンから出た後、再突入すると即アウトになる秒数
-    const float Fall = 0.85f;      // ここまで傾くと即落下
+    const float Fall = 0.85f;      // ゲージの端 (これ以上は傾かない)
     public S2() { name = "ログバランス"; limit = 25; hint = new[] { "左スティックで体勢を立て直せ！", "傾いている方向にスティックを倒すと戻る。赤いゾーンに1秒いるとアウト。出ても0.5秒は再突入できない。14秒耐えれば突破" }; }
     public override void Init() { th = 0.05f; om = 0; t = 0; dz = 0; cd = 0; }
     public override void Update(float dt)
@@ -99,7 +99,8 @@ public class S2 : Stage
         t += dt;
         float a = 2.4f * th + 1.6f * Mathf.Sin(t * 2.1f) + 1.1f * Mathf.Sin(t * 3.7f + 1) * (t / need + 0.3f) - 7.5f * G.sx;
         om += a * dt; om *= 1 - 0.9f * dt; th += om * dt;
-        if (Mathf.Abs(th) > Fall) { G.Fail("バランスを崩した！"); return; }
+        // ゲージの端に達しても即アウトにはしない (端で止まる)。アウトになるのはデッドゾーン滞在が1秒に達したときだけ
+        if (Mathf.Abs(th) > Fall) { th = Mathf.Sign(th) * Fall; if (om * th > 0) om = 0; }
         if (Mathf.Abs(th) >= DeadZone)
         {
             if (cd > 0) { G.Fail("クールダウン中にデッドゾーンへ…バランスを崩した！"); return; }
