@@ -29,7 +29,7 @@ public class S1 : Stage
     public override void Update(float dt)
     {
         foreach (var p in plats) if (p.st >= 0) p.st += dt;
-        if (!G.act) armed = true;
+        if (!G.act && !G.actR) armed = true;   // スタートのボタンを「離した」フレームは受け付けない (ジャンプしてしまうため)
         if (mode == 0)
         {
             var cur = plats[i];
