@@ -78,6 +78,9 @@ public class Gfx
     public struct Cmd { public int k; public string nm; public Matrix4x4 m; public float a, b, c, d, e, f; public Color col; }
     public bool Recording, Ui; int sup;
     public readonly List<Cmd[]> Frames = new List<Cmd[]>();
+    public readonly List<float> FrameT = new List<float>();   // 各フレームの記録時刻(秒)。fps が変わってもリプレイの速さを保つ
+    float recClock;
+    public void ClearFrames() { Frames.Clear(); FrameT.Clear(); recClock = 0; recT = 0; }
     readonly List<Cmd> cur = new List<Cmd>(); float recT;
     public Camera Cam { get { return cam; } }
     public Sprite GetSprite(string name) { return Spr(name); }
@@ -95,8 +98,8 @@ public class Gfx
     {
         if (Recording)
         {
-            recT += Time.unscaledDeltaTime;
-            if ((Frames.Count == 0 || recT >= 1f / 30f) && Frames.Count < 1800) { recT = 0; Frames.Add(cur.ToArray()); }
+            recT += Time.unscaledDeltaTime; recClock += Time.unscaledDeltaTime;
+            if ((Frames.Count == 0 || recT >= 1f / 30f) && Frames.Count < 1800) { recT = 0; Frames.Add(cur.ToArray()); FrameT.Add(recClock); }
         }
         for (int i = n; i < prevN; i++) pool[i].enabled = false;
         for (int i = tn; i < prevT; i++) tpool[i].gameObject.SetActive(false);

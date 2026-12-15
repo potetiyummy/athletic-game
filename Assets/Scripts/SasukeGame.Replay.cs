@@ -1,5 +1,5 @@
 ﻿// 3Dリプレイ: プレイ中の描画命令 (箱・円・線・画像・忍者の姿勢) を記録しておき、
-// 実際の3Dモデル (厚みのある足場・円柱の丸太・カプセルでできた忍者・水面・ライトと影) に組み直して、
+// 実際の3Dモデル (面取りした厚みのある足場・円柱の丸太・関節と顔のある忍者・釣り鐘・水面・ライトと影) に組み直して、
 // 自由に回せるカメラで再生する。
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,11 +8,14 @@ using static Gfx;
 public partial class SasukeGame
 {
     const float U3 = 0.01f;   // 論理1px = 0.01unit
-    St replayReturn;
+    St replayReturn; bool replayReal = true, replayInit;
     float rp, ryaw, rpitch, rdist = 8.2f, rspeed = 1f; bool rpaused;
     Transform rroot; Light rlight; Material litMat;
-    readonly Dictionary<PrimitiveType, List<GameObject>> p3 = new Dictionary<PrimitiveType, List<GameObject>>();
-    readonly Dictionary<PrimitiveType, int> p3n = new Dictionary<PrimitiveType, int>();
+    enum PK { Sphere, Box, Cyl, Capsule, Bell }
+    class Part { public GameObject go; public Renderer r; public Mesh mesh; public Vector4 key = new Vector4(-1, -1, -1, -1); }
+    readonly Dictionary<PK, List<Part>> p3 = new Dictionary<PK, List<Part>>();
+    readonly Dictionary<PK, int> p3n = new Dictionary<PK, int>();
+    static Mesh sphereHi, sphereLo, sphereSimple;
     readonly List<SpriteRenderer> rspr = new List<SpriteRenderer>(); int rsprN;
     MaterialPropertyBlock mpb; readonly List<Light> rlights = new List<Light>();
 
@@ -33,6 +36,8 @@ public partial class SasukeGame
             litMat = Resources.Load<Material>("Mat/Lit");
             if (litMat == null) litMat = new Material(Shader.Find("Standard"));
         }
+        if (!replayInit || replayReal != realQ) { ClearParts(); replayReal = realQ; replayInit = true; }
+        rlight.shadows = realQ ? LightShadows.Soft : LightShadows.Hard;
         rlights.Clear(); foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l != rlight && l.enabled) { rlights.Add(l); l.enabled = false; }
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(0.42f, 0.44f, 0.55f);
         QualitySettings.shadowDistance = 30f;
@@ -55,7 +60,7 @@ public partial class SasukeGame
         if (rP) rpaused = !rpaused;
         if (lP) rspeed = rspeed < 1f ? 1f : 0.3f;
         if (!rpaused) rp += dt * rspeed;
-        float end = (D.Frames.Count - 1) / 30f;
+        float end = D.FrameT[D.FrameT.Count - 1];
         if (rp > end) rp = 0;
         ryaw = Mathf.Clamp(ryaw + sx * dt * 1.6f, -1.45f, 1.45f);
         rpitch = Mathf.Clamp(rpitch - sy * dt * 1.0f, -0.1f, 1.2f);
@@ -63,18 +68,77 @@ public partial class SasukeGame
     }
 
     // ---------------- 3D parts (pooled) ----------------
-    GameObject Prim(PrimitiveType t, Color c)
+    void ClearParts()
     {
-        List<GameObject> l; if (!p3.TryGetValue(t, out l)) { l = new List<GameObject>(); p3[t] = l; p3n[t] = 0; }
-        int i = p3n[t]++;
+        foreach (var kv in p3) foreach (var pt in kv.Value) { if (pt.mesh != null) Destroy(pt.mesh); Destroy(pt.go); }
+        p3.Clear(); p3n.Clear();
+    }
+    static float Q(float v) { return Mathf.Round(v * 500f) / 500f; }
+    Part GetPart(PK k, Color c)
+    {
+        List<Part> l; if (!p3.TryGetValue(k, out l)) { l = new List<Part>(); p3[k] = l; p3n[k] = 0; }
+        int i = p3n[k]++;
         if (i == l.Count)
         {
-            var go = GameObject.CreatePrimitive(t); Destroy(go.GetComponent<Collider>());
-            go.transform.SetParent(rroot, false); go.GetComponent<Renderer>().sharedMaterial = litMat; l.Add(go);
+            var go = new GameObject("p"); go.transform.SetParent(rroot, false);
+            var mf = go.AddComponent<MeshFilter>(); var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = litMat;
+            var pt = new Part { go = go, r = mr };
+            if (k != PK.Sphere) { pt.mesh = new Mesh(); mf.sharedMesh = pt.mesh; }
+            l.Add(pt);
         }
-        var o = l[i]; o.SetActive(true);
-        mpb.SetColor("_Color", c); o.GetComponent<Renderer>().SetPropertyBlock(mpb);
+        var o = l[i]; o.go.SetActive(true);
+        mpb.SetColor("_Color", c); o.r.SetPropertyBlock(mpb);
         return o;
+    }
+    Part Place(Part p, Vector3 pos, Quaternion rot, Vector3 scale) { p.go.transform.position = pos; p.go.transform.rotation = rot; p.go.transform.localScale = scale; return p; }
+
+    // 面取りした箱 (寸法は world 単位)
+    void Box(Vector3 ctr, float w, float h, float d, Quaternion rot, Color c, float bevel)
+    {
+        var p = GetPart(PK.Box, c);
+        if (!realQ) bevel *= 0.4f;
+        var key = new Vector4(Q(w), Q(h), Q(d), Q(bevel));
+        if (p.key != key) { p.key = key; MeshGen.Box(p.mesh, Mathf.Max(0.002f, key.x) * 0.5f, Mathf.Max(0.002f, key.y) * 0.5f, Mathf.Max(0.002f, key.z) * 0.5f, key.w, realQ ? (Mathf.Min(w, h, d) < 0.05f ? 2 : 4) : 1); }
+        Place(p, ctr, rot, Vector3.one);
+    }
+    // 円柱 (軸は rot の Y)
+    void Cyl(Vector3 ctr, float radius, float len, Quaternion rot, Color c, float bevel = 0.012f)
+    {
+        var p = GetPart(PK.Cyl, c);
+        var key = new Vector4(Q(radius), Q(len), Q(bevel), 0);
+        if (p.key != key) { p.key = key; MeshGen.Cylinder(p.mesh, Mathf.Max(0.002f, key.x), Mathf.Max(0.004f, key.y), key.z, realQ ? (radius > 0.1f ? 56 : 28) : (radius > 0.1f ? 20 : 12)); }
+        Place(p, ctr, rot, Vector3.one);
+    }
+    void Bell3D(Vector3 ctr, float w, float h, Color c)
+    {
+        var p = GetPart(PK.Bell, c);
+        var key = new Vector4(Q(w), Q(h), 0, 0);
+        if (p.key != key) { p.key = key; MeshGen.Bell(p.mesh, key.x, key.y, realQ ? 48 : 16); }
+        Place(p, ctr, Quaternion.identity, Vector3.one);
+    }
+    static Mesh MakeSphere(int seg, int rings) { var m = new Mesh(); MeshGen.Sphere(m, seg, rings); return m; }
+    void Ball(Vector3 pos, float rPx, Color c)
+    {
+        var p = GetPart(PK.Sphere, c);
+        float d = rPx * 2f * U3;
+        if (sphereHi == null) { sphereHi = MakeSphere(48, 28); sphereLo = MakeSphere(20, 12); sphereSimple = MakeSphere(14, 8); }
+        p.go.GetComponent<MeshFilter>().sharedMesh = !realQ ? sphereSimple : d > 0.07f ? sphereHi : sphereLo;
+        Place(p, pos, Quaternion.identity, Vector3.one * d);
+    }
+    void Limb(Vector3 a, Vector3 b, float rPx, Color c)
+    {
+        var p = GetPart(PK.Capsule, c);
+        float r = rPx * U3, len = Vector3.Distance(a, b), L = Mathf.Max(0f, len - 2f * r);
+        var key = new Vector4(Q(r), Q(L), 0, 0);
+        if (p.key != key) { p.key = key; MeshGen.Capsule(p.mesh, Mathf.Max(0.002f, key.x), key.y, realQ ? 32 : 14, realQ ? 9 : 4); }
+        Place(p, (a + b) * 0.5f, len > 1e-4f ? Quaternion.FromToRotation(Vector3.up, b - a) : Quaternion.identity, Vector3.one);
+    }
+    // 2本の線分で曲げた手足 (ひじ・ひざ)
+    void Limb2(Vector3 a, Vector3 b, Vector3 bend, float r0, float r1, Color c)
+    {
+        if (!realQ) { Limb(a, b, (r0 + r1) * 0.5f, c); return; }
+        Vector3 k = (a + b) * 0.5f + bend;
+        Limb(a, k, r0, c); Limb(k, b, r1, c); Ball(k, (r0 + r1) * 0.5f, c);
     }
     SpriteRenderer SprR()
     {
@@ -83,13 +147,13 @@ public partial class SasukeGame
     }
     void ResetPools()
     {
-        var keys = new List<PrimitiveType>(p3n.Keys);
+        var keys = new List<PK>(p3n.Keys);
         foreach (var k in keys) p3n[k] = 0;
         rsprN = 0;
     }
     void HideUnused()
     {
-        foreach (var kv in p3) for (int i = p3n[kv.Key]; i < kv.Value.Count; i++) kv.Value[i].SetActive(false);
+        foreach (var kv in p3) for (int i = p3n[kv.Key]; i < kv.Value.Count; i++) kv.Value[i].go.SetActive(false);
         for (int i = rsprN; i < rspr.Count; i++) rspr[i].gameObject.SetActive(false);
     }
 
@@ -101,57 +165,86 @@ public partial class SasukeGame
     static float RotOf(Matrix4x4 m) { return -Mathf.Atan2(m.m10, m.m00) * Mathf.Rad2Deg; }
     static Vector2 ScaleOf(Matrix4x4 m) { return new Vector2(new Vector2(m.m00, m.m10).magnitude, new Vector2(m.m01, m.m11).magnitude); }
 
-    void Limb(Vector3 a, Vector3 b, float rPx, Color c)
-    {
-        var go = Prim(PrimitiveType.Capsule, c);
-        float len = Vector3.Distance(a, b);
-        go.transform.position = (a + b) * 0.5f;
-        go.transform.rotation = len > 1e-4f ? Quaternion.FromToRotation(Vector3.up, b - a) : Quaternion.identity;
-        go.transform.localScale = new Vector3(rPx * 2f * U3, Mathf.Max(len, rPx * 2f * U3) * 0.5f, rPx * 2f * U3);
-    }
-    void Ball(Vector3 p, float rPx, Color c)
-    {
-        var go = Prim(PrimitiveType.Sphere, c); go.transform.position = p; go.transform.rotation = Quaternion.identity;
-        go.transform.localScale = Vector3.one * rPx * 2f * U3;
-    }
-
     static readonly Color cDark = new Color(0.13f, 0.13f, 0.17f), cBody = new Color(1f, 0.48f, 0.09f), cArm = new Color(1f, 0.6f, 0.24f), cSkin = new Color(1f, 0.84f, 0.69f);
-    void Head(Vector3 c)
+    // 頭: 顔・はちまき・結び目と たなびく尾・目。mode 0 = 右向き / 1 = 正面 (カメラ向き)
+    void HeadAt(Matrix4x4 m, float hx, float hy, int mode)
     {
+        Vector3 c = P3(m, hx, hy, 0);
         Ball(c, 11, cSkin);
-        var band = Prim(PrimitiveType.Cylinder, Color.white);
-        band.transform.position = c + new Vector3(0, 3f * U3, 0); band.transform.rotation = Quaternion.identity;
-        band.transform.localScale = new Vector3(22.6f * U3, 1.6f * U3, 22.6f * U3);
+        Cyl(c + new Vector3(0, 3.4f * U3, 0), 11.7f * U3, 3.6f * U3, Quaternion.identity, Color.white, 0.012f);   // はちまき
+        if (!realQ) return;   // シンプル: 顔・はちまきの飾りは省く
+        float sw = Mathf.Sin(clock * 9f);
+        if (mode == 0)
+        {
+            Vector3 knot = P3(m, hx - 12f, hy - 3.4f, 0);
+            Ball(knot, 3.2f, Color.white);
+            Limb(knot, P3(m, hx - 26f, hy - 1f + sw * 3f, -3f), 1.8f, Color.white); Limb(knot, P3(m, hx - 24f, hy + 7f - sw * 3f, 3f), 1.8f, Color.white);
+            Ball(P3(m, hx + 7f, hy - 0.5f, -4.2f), 1.9f, cDark); Ball(P3(m, hx + 7f, hy - 0.5f, 4.2f), 1.9f, cDark);   // 目
+            Ball(P3(m, hx + 9f, hy + 3.5f, 0), 1.2f, new Color(0.9f, 0.62f, 0.5f));                                      // 鼻
+        }
+        else
+        {
+            Vector3 knot = P3(m, hx, hy - 3.4f, 11f);
+            Ball(knot, 3.2f, Color.white);
+            Limb(knot, P3(m, hx - 5f + sw * 2f, hy + 10f, 15f), 1.8f, Color.white); Limb(knot, P3(m, hx + 5f - sw * 2f, hy + 9f, 15f), 1.8f, Color.white);
+            Ball(P3(m, hx - 4.4f, hy - 0.5f, -9.6f), 1.9f, cDark); Ball(P3(m, hx + 4.4f, hy - 0.5f, -9.6f), 1.9f, cDark);
+        }
     }
     void Ninja3D(Cmd c)
     {
         var m = c.m * Matrix4x4.Translate(new Vector3(c.a, c.b, 0));
         float lean = c.c, crouch = c.d; int arms = (int)c.e; float leg = c.f;
         float hipY = -40 + crouch * 10, shY = -76 + crouch * 18, lx = lean * 28;
-        Vector3 hip = P3(m, 0, hipY, 0), sh = P3(m, lx, shY + 4, 0);
-        if (float.IsNaN(leg))
-        {
-            Limb(hip, P3(m, -10, 0, -5), 4.5f, cDark); Limb(hip, P3(m, 10, 0, 5), 4.5f, cDark);
-        }
+        Vector3 hip = P3(m, 0, hipY, 0), sh = P3(m, lx, shY + 4, 0), neck = P3(m, lx, shY, 0);
+        // 脚 (ひざを曲げ、くつを付ける)
+        Vector3 fa, fb;
+        if (float.IsNaN(leg)) { fa = P3(m, -10, 0, -5); fb = P3(m, 10, 0, 5); }
         else
         {
             float a = Mathf.Sin(leg) * 18f;
-            Limb(hip, P3(m, a, -Mathf.Abs(Mathf.Cos(leg)) * 10f, -5), 4.5f, cDark); Limb(hip, P3(m, -a, -Mathf.Abs(Mathf.Sin(leg)) * 10f, 5), 4.5f, cDark);
+            fa = P3(m, a, -Mathf.Abs(Mathf.Cos(leg)) * 10f, -5); fb = P3(m, -a, -Mathf.Abs(Mathf.Sin(leg)) * 10f, 5);
         }
-        Limb(hip, P3(m, lx, shY, 0), 7, cBody);
-        if (arms == 1) { Limb(sh + new Vector3(0, 0, -.08f), P3(m, lx - 34, shY - 6, -9), 3.5f, cArm); Limb(sh + new Vector3(0, 0, .08f), P3(m, lx + 34, shY - 6, 9), 3.5f, cArm); }
-        else if (arms == 2) { Limb(sh, P3(m, lx - 20, shY - 28, -9), 3.5f, cArm); Limb(sh, P3(m, lx + 20, shY - 28, 9), 3.5f, cArm); }
-        else { Limb(sh, P3(m, lx - 16 - lean * 10, shY + 24, -9), 3.5f, cArm); Limb(sh, P3(m, lx + 16 - lean * 10, shY + 24, 9), 3.5f, cArm); }
-        Head(P3(m, lx * 1.2f, shY - 14, 0));
+        Vector3 kneeBend = new Vector3(0.05f, 0.0f, 0f);
+        Limb2(hip + new Vector3(0, 0, -.05f), fa, kneeBend, 5.2f, 4.2f, cDark); Limb2(hip + new Vector3(0, 0, .05f), fb, kneeBend, 5.2f, 4.2f, cDark);
+        if (realQ) { Limb(fa, fa + new Vector3(0.1f, 0, 0), 4.6f, cDark); Limb(fb, fb + new Vector3(0.1f, 0, 0), 4.6f, cDark); }   // くつ
+        // 胴・帯・胸
+        Limb(hip, neck, 7.2f, cBody);
+        if (realQ)
+        {
+            Ball(Vector3.Lerp(hip, neck, 0.72f), 8.4f, cBody);
+            Vector3 axis = neck - hip; Quaternion ar = axis.sqrMagnitude > 1e-8f ? Quaternion.FromToRotation(Vector3.up, axis) : Quaternion.identity;
+            Cyl(Vector3.Lerp(hip, neck, 0.12f), 8.1f * U3, 3.8f * U3, ar, cDark, 0.012f);
+            Ball(Vector3.Lerp(hip, neck, 0.12f) + new Vector3(0.07f, 0, -0.02f), 2.6f, cDark);
+        }
+        // 腕 (肩・ひじ・手)
+        Vector3 shL = sh + new Vector3(0, 0, -0.08f), shR = sh + new Vector3(0, 0, 0.08f), hL, hR;
+        if (arms == 1) { hL = P3(m, lx - 34, shY - 6, -9); hR = P3(m, lx + 34, shY - 6, 9); }
+        else if (arms == 2) { hL = P3(m, lx - 20, shY - 28, -9); hR = P3(m, lx + 20, shY - 28, 9); }
+        else { hL = P3(m, lx - 16 - lean * 10, shY + 24, -9); hR = P3(m, lx + 16 - lean * 10, shY + 24, 9); }
+        if (realQ) { Ball(shL, 4.9f, cArm); Ball(shR, 4.9f, cArm); }
+        Limb2(shL, hL, new Vector3(0, -0.04f, -0.03f), 3.9f, 3.3f, cArm); Limb2(shR, hR, new Vector3(0, -0.04f, 0.03f), 3.9f, 3.3f, cArm);
+        Ball(hL, 4.2f, cSkin); Ball(hR, 4.2f, cSkin);
+        HeadAt(m, lx * 1.2f, shY - 14, 0);
     }
     void NinjaHang3D(Cmd c)
     {
         var m = c.m * Matrix4x4.TRS(new Vector3(c.a, c.b, 0), Quaternion.Euler(0, 0, c.c * Mathf.Rad2Deg), Vector3.one);
         float kick = c.d;
-        Limb(P3(m, -7, 0, -9), P3(m, -4, 34, -6), 3.5f, cArm); Limb(P3(m, 7, 0, 9), P3(m, 4, 34, 6), 3.5f, cArm);
-        Limb(P3(m, 0, 34, 0), P3(m, 0, 76, 0), 7, cBody);
-        Limb(P3(m, 0, 76, 0), P3(m, -6 + kick, 112, -5), 4.5f, cDark); Limb(P3(m, 0, 76, 0), P3(m, 6 + kick, 112, 5), 4.5f, cDark);
-        Head(P3(m, 0, 24, 0));
+        Vector3 hL = P3(m, -7, 0, -9), hR = P3(m, 7, 0, 9), sL = P3(m, -4, 34, -6), sR = P3(m, 4, 34, 6);
+        Limb2(hL, sL, new Vector3(-0.03f, 0, -0.02f), 3.6f, 4.2f, cArm); Limb2(hR, sR, new Vector3(0.03f, 0, 0.02f), 3.6f, 4.2f, cArm);
+        Ball(hL, 4.4f, cSkin); Ball(hR, 4.4f, cSkin); if (realQ) { Ball(sL, 4.9f, cArm); Ball(sR, 4.9f, cArm); }
+        Vector3 hip = P3(m, 0, 76, 0), neck = P3(m, 0, 34, 0);
+        Limb(hip, neck, 7.2f, cBody);
+        if (realQ)
+        {
+            Ball(Vector3.Lerp(hip, neck, 0.72f), 8.4f, cBody);
+            Vector3 axis = neck - hip; Quaternion ar = axis.sqrMagnitude > 1e-8f ? Quaternion.FromToRotation(Vector3.up, axis) : Quaternion.identity;
+            Cyl(Vector3.Lerp(hip, neck, 0.12f), 8.1f * U3, 3.8f * U3, ar, cDark, 0.012f);
+        }
+        Vector3 fa = P3(m, -6 + kick, 112, -5), fb = P3(m, 6 + kick, 112, 5);
+        Limb2(hip, fa, new Vector3(0, 0, -0.03f), 5.2f, 4.2f, cDark); Limb2(hip, fb, new Vector3(0, 0, 0.03f), 5.2f, 4.2f, cDark);
+        if (realQ) { Limb(fa, fa + new Vector3(0, -0.02f, -0.08f), 4.6f, cDark); Limb(fb, fb + new Vector3(0, -0.02f, -0.08f), 4.6f, cDark); }
+        HeadAt(m, 0, 24, 1);
     }
 
     // 画像名ごとの立体の作り方 (depth は奥行きpx)
@@ -207,14 +300,12 @@ public partial class SasukeGame
         }
         if (nm == "water")
         {
-            var pl = Prim(PrimitiveType.Cube, new Color(0.02f, 0.09f, 0.2f));
-            pl.transform.position = new Vector3(0, ctr.y - 0.12f, 3f); pl.transform.rotation = Quaternion.identity;
-            pl.transform.localScale = new Vector3(40f, 0.24f, 30f);
+            Box(new Vector3(0, ctr.y - 0.12f, 3f), 40f, 0.24f, 30f, Quaternion.identity, new Color(0.02f, 0.09f, 0.2f), 0.05f);
             return;
         }
         if (nm == "wall" && spr != null)   // 曲面の壁: 絵の輪郭のまま、薄い層を重ねて厚みを付ける
         {
-            const int N = 18; float dz = DepthOf(nm) * U3; Vector3 bb = spr.bounds.size;
+            int N = realQ ? 40 : 16; float dz = DepthOf(nm) * U3; Vector3 bb = spr.bounds.size;
             for (int k = 0; k < N; k++)
             {
                 var r = SprR(); r.sprite = spr; r.sortingOrder = k; r.color = c.col * (k == 0 ? 1f : 0.82f);
@@ -226,46 +317,67 @@ public partial class SasukeGame
         }
         float depth = DepthOf(nm) * U3;
         Color body = BodyColor(nm) * c.col; body.a = 1;
-        GameObject go;
+        Color dark = body * 0.72f; dark.a = 1;
         float frontZ;
+        Quaternion qz = Quaternion.Euler(0, 0, rot);
         switch (nm)
         {
             case "log":
-                go = Prim(PrimitiveType.Cylinder, body);
-                go.transform.position = ctr; go.transform.rotation = Quaternion.Euler(90, 0, 0) * Quaternion.Euler(0, rot, 0);   // 軸を奥行き方向へ
-                go.transform.rotation = Quaternion.Euler(0, 0, rot) * Quaternion.Euler(90, 0, 0);
-                go.transform.localScale = new Vector3(w, depth * 0.5f, h);
+            {
+                float rad = Mathf.Min(w, h) * 0.5f;
+                Quaternion ax = qz * Quaternion.Euler(90, 0, 0);   // 軸を奥行き方向へ
+                Cyl(ctr, rad, depth, ax, body, 0.03f);
+                for (int k = 0; realQ && k < 5; k++)                // 年輪のような節
+                    Cyl(ctr + new Vector3(0, 0, -depth * 0.5f + depth * (k + 0.5f) / 5f), rad + 0.012f, 0.035f, ax, dark, 0.008f);
                 frontZ = -depth * 0.5f - 0.01f; break;
+            }
             case "rope": case "bar": case "beam":
-                go = Prim(PrimitiveType.Cylinder, body); go.transform.position = ctr;
+            {
                 bool horiz = w > h;
-                go.transform.rotation = Quaternion.Euler(0, 0, rot) * (horiz ? Quaternion.Euler(0, 0, 90) : Quaternion.identity);
+                Quaternion ax = qz * (horiz ? Quaternion.Euler(0, 0, 90) : Quaternion.identity);
                 float thick = Mathf.Min(w, h) * (nm == "rope" ? 1f : 1.25f), len = Mathf.Max(w, h);
-                go.transform.localScale = new Vector3(thick, len * 0.5f, thick);
+                Cyl(ctr, thick * 0.5f, len, ax, body, thick * 0.3f);
+                Vector3 dir = ax * Vector3.up;
+                if (!realQ) { }
+                else if (nm == "rope")   // よりを表す小さな節
+                {
+                    int n = Mathf.Max(2, Mathf.FloorToInt(len / 0.09f));
+                    for (int k = 0; k < n; k++) Ball(ctr + dir * (-len * 0.5f + len * (k + 0.5f) / n) + new Vector3((k % 2 == 0 ? 1 : -1) * thick * 0.18f, 0, 0), thick * 0.62f / U3 * 0.5f, dark);
+                }
+                else { Ball(ctr + dir * len * 0.5f, thick * 0.75f / U3 * 0.5f, dark); Ball(ctr - dir * len * 0.5f, thick * 0.75f / U3 * 0.5f, dark); }
                 frontZ = -thick * 0.5f - 0.005f; break;
+            }
             case "bell":
-                go = Prim(PrimitiveType.Sphere, body); go.transform.position = ctr; go.transform.rotation = Quaternion.identity;
-                go.transform.localScale = new Vector3(w * 0.95f, h * 0.95f, w * 0.95f);
+            {
+                Bell3D(ctr, w, h, body);
+                if (realQ) { Ball(ctr + new Vector3(0, -h * 0.48f, 0), w * 0.09f / U3, dark); Ball(ctr + new Vector3(0, h * 0.52f, 0), w * 0.06f / U3, dark); }   // 舌と上の輪
                 frontZ = -w * 0.5f - 0.005f; break;
+            }
             default:
-                go = Prim(PrimitiveType.Cube, body); go.transform.position = ctr;
-                go.transform.rotation = Quaternion.Euler(0, 0, rot);
-                go.transform.localScale = new Vector3(w * 0.985f, h * 0.985f, depth);
+            {
+                Box(ctr, w * 0.985f, h * 0.985f, depth, qz, body, Mathf.Min(0.05f, Mathf.Min(w, h, depth) * 0.3f));
+                if (realQ && (nm == "platform" || nm == "platform_goal"))   // 縁のびょう
+                {
+                    int n = Mathf.Max(2, Mathf.FloorToInt(w / 0.36f));
+                    for (int k = 0; k < n; k++)
+                        Ball(ctr + new Vector3(-w * 0.5f + w * (k + 0.5f) / n, h * 0.5f - 0.075f, -depth * 0.5f - 0.004f), 2.6f, dark);
+                }
                 frontZ = -depth * 0.5f - 0.01f; break;
+            }
         }
         if (spr != null)
         {
             var r = SprR(); r.sprite = spr; r.color = c.col; r.sortingOrder = 0;
             Vector3 b = spr.bounds.size;
             r.transform.localPosition = new Vector3(ctr.x, ctr.y, frontZ);
-            r.transform.localRotation = Quaternion.Euler(0, 0, rot);
+            r.transform.localRotation = qz;
             r.transform.localScale = new Vector3(w / b.x, h / b.y, 1);
         }
     }
 
     void RenderReplay()
     {
-        int fi = Mathf.Clamp((int)(rp * 30f), 0, D.Frames.Count - 1);
+        int fi = 0; while (fi + 1 < D.FrameT.Count && D.FrameT[fi + 1] <= rp) fi++;
         var cmds = D.Frames[fi];
         ResetPools();
         foreach (var c in cmds)
@@ -275,9 +387,8 @@ public partial class SasukeGame
                 case 0:
                 {
                     Vector2 sc = ScaleOf(c.m); float w = c.c * sc.x * U3, h = c.d * sc.y * U3;
-                    var go = Prim(PrimitiveType.Cube, c.col);
-                    go.transform.position = P3(c.m, c.a + c.c / 2f, c.b + c.d / 2f, 0); go.transform.rotation = Quaternion.Euler(0, 0, RotOf(c.m));
-                    go.transform.localScale = new Vector3(w, h, Mathf.Clamp(Mathf.Min(w, h), 0.06f, 0.4f)); break;
+                    float dep = Mathf.Clamp(Mathf.Min(w, h), 0.06f, 0.4f);
+                    Box(P3(c.m, c.a + c.c / 2f, c.b + c.d / 2f, 0), w, h, dep, Quaternion.Euler(0, 0, RotOf(c.m)), c.col, Mathf.Min(0.03f, dep * 0.3f)); break;
                 }
                 case 1:
                 {
@@ -300,7 +411,7 @@ public partial class SasukeGame
         cam.transform.LookAt(target);
         rlight.transform.rotation = Quaternion.Euler(48, -28 + ryaw * 20f, 0);
 
-        float end = (D.Frames.Count - 1) / 30f;
+        float end = D.FrameT[D.FrameT.Count - 1];
         D.FillRect(0, 0, W, 40, new Color(0, 0, 0, 0.55f));
         D.Txt("3D REPLAY" + (rpaused ? "  (一時停止)" : rspeed < 1f ? "  (スロー)" : ""), 14, 28, 20, Hx("#ffd24a"), 0);
         D.Txt("スティック: カメラ  L: スロー  R: 一時停止  A: もどる", W - 14, 28, 15, Color.white, 2);

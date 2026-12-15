@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using static Gfx;
 
-public enum St { Title, Intro, Play, FailAnim, Over, ClearAnim, Win, Checking, UpdatePrompt, Downloading, UpdateError, Replay }
+public enum St { Title, Intro, Play, FailAnim, Over, ClearAnim, Win, Checking, UpdatePrompt, Downloading, UpdateError, Replay, Settings }
 
 public partial class SasukeGame : MonoBehaviour
 {
@@ -101,7 +101,7 @@ public partial class SasukeGame : MonoBehaviour
         if (idx < stages.Length - 1) SayOne("clear", "clear2");
     }
     void EnterIntro() { state = St.Intro; stTime = 0; stages[idx].Init(); Say("intro" + (idx + 1)); }
-    void StartStage() { state = St.Play; stTime = 0; stages[idx].Init(); saidHalf = saidHurry = false; D.Frames.Clear(); SayOne("start", "start2"); }
+    void StartStage() { state = St.Play; stTime = 0; stages[idx].Init(); saidHalf = saidHurry = false; D.ClearFrames(); SayOne("start", "start2"); }
     void Finish()
     {
         state = St.Win; newBest = false; Say("win");
@@ -113,7 +113,7 @@ public partial class SasukeGame : MonoBehaviour
         I = this; DontDestroyOnLoad(gameObject);
         src = gameObject.AddComponent<AudioSource>();
         D = new Gfx(gameObject);
-        InitVoice(); InitSelfTest();
+        InitVoice(); InitSettings(); InitSelfTest();
         best = PlayerPrefs.GetFloat("sasukeBest", 0f);
         stages = new Stage[] { new S1(), new S2(), new S3(), new S4(), new S5(), new S6(), new S7(), new S8(), new S9(), new S10() };
         StartCoroutine(CheckUpdate());   // 起動時の更新確認
@@ -121,12 +121,17 @@ public partial class SasukeGame : MonoBehaviour
 
     void Update()
     {
-        float dt = Mathf.Min(0.05f, Time.deltaTime); clock += dt;
+        float dt = Mathf.Min(0.25f, Time.deltaTime); clock += dt;
         Poll(); BotInput();
         if (rumbleEnd > 0 && Time.time > rumbleEnd) { rumbleEnd = 0; try { if (pad != null) pad.SetMotorSpeeds(0, 0); } catch { } }
         D.Recording = state == St.Play || state == St.FailAnim || state == St.ClearAnim;
         CommentaryStep(dt);
-        Step(dt); SelfTestStep(dt);
+        int n = Mathf.Max(1, Mathf.CeilToInt(dt / 0.034f)); float sub = dt / n;   // 低fpsでも速さが変わらないよう、細かく刻んで進める
+        for (int k = 0; k < n; k++)
+        {
+            Step(sub); SelfTestStep(sub);
+            actP = false; actR = false; lP = false; rP = false; startP = false;   // 押した瞬間の判定は最初の1回だけ
+        }
         D.Begin(); Render(); D.End();
     }
 
@@ -138,6 +143,7 @@ public partial class SasukeGame : MonoBehaviour
         {
             case St.Title:
                 if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame) ToggleCommentary();
+                if (rP) { OpenSettings(); break; }
                 if (actP) { idx = 0; total = 0; cont = 0; EnterIntro(); Beep(660, 0.1f); } break;
             case St.Intro: if (actP) { StartStage(); Beep(880, 0.15f); } break;
             case St.Play:
@@ -150,6 +156,7 @@ public partial class SasukeGame : MonoBehaviour
                 else if (actP) { cont++; EnterIntro(); }
                 break;
             case St.Replay: ReplayStep(dt); break;
+            case St.Settings: SettingsStep(); break;
             case St.ClearAnim:
                 failT += dt;
                 if (rP) { StartReplay(); break; }
@@ -196,8 +203,10 @@ public partial class SasukeGame : MonoBehaviour
             D.Txt("キーボード: ←↑↓→=スティック / Space=ボタン / A,D=L,R / Esc=タイトル", W / 2, 515, 14, Hx("#778899"));
             D.Ninja(W / 2, 372, 0, 0, 2);
             D.Txt("実況 " + (cmtOn ? "ON" : "OFF") + " (Cキーで切替)　VOICEVOX:ずんだもん", W / 2, 490, 14, Hx("#778899"));
+            D.Txt("Rボタン / D キー: 設定 (ビデオ品質・フレームレート)", W / 2, 470, 14, Hx("#9fd0ff"));
             return;
         }
+        if (state == St.Settings) { RenderSettingsMenu(); return; }
         if (state == St.Replay) { RenderReplay(); return; }
         var s = stages[idx];
         s.Draw(); D.Ui = true; Hud();

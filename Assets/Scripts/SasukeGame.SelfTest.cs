@@ -5,7 +5,7 @@ using UnityEngine;
 
 public partial class SasukeGame
 {
-    string stDir; float stT; int stStep, stIdx = 1; bool botOn; float botAcc; public bool botFlip;
+    string stDir; float stT; int stStep, stIdx = 1; bool botOn, setShot; float botAcc; public bool botFlip;
 
     // 自動操縦用: period 秒ごとに true を返し、botFlip を反転
     public bool botTick(float period) { botAcc += Time.deltaTime; if (botAcc < period) return false; botAcc -= period; botFlip = !botFlip; return true; }
@@ -15,6 +15,12 @@ public partial class SasukeGame
     {
         var a = System.Environment.GetCommandLineArgs();
         for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-bot") botOn = true;
+        for (int i = 0; i < a.Length; i++)
+        {
+            if (a[i] == "-simple") realQ = false;                       // 画質「シンプル」で試す (保存しない)
+            if (a[i] == "-settingsshot") setShot = true;
+            int f; if (a[i] == "-fps" && i + 1 < a.Length && int.TryParse(a[i + 1], out f)) { for (int k = 0; k < FpsList.Length; k++) if (FpsList[k] == f) fpsIdx = k; ApplyFps(); }
+        }
         for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-selftest") { stDir = a[i + 1]; Directory.CreateDirectory(stDir); if (i + 2 < a.Length) int.TryParse(a[i + 2], out stIdx); }
     }
 
@@ -23,6 +29,13 @@ public partial class SasukeGame
         if (stDir == null) return;
         stT += dt;
         if (botOn) { BotStep(); return; }
+        if (setShot)
+        {
+            if (stStep == 0 && stT > 1f) { stStep = 1; OpenSettings(); setPage = 1; setSel = 1; fpsIdx = 12; ApplyFps(); }
+            else if (stStep == 1 && stT > 2f) { stStep = 2; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "settings.png")); }
+            else if (stStep == 2 && stT > 3f) { Application.Quit(); }
+            return;
+        }
         if (stStep == 0 && stT > 1f) { stStep = 1; state = St.Title; idx = stIdx; total = 0; cont = 0; EnterIntro(); }
         else if (stStep == 1 && stT > 2f) { stStep = 2; StartStage(); }
         else if (stStep == 2 && stT > 5f) { stStep = 3; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "play.png")); }
