@@ -80,7 +80,9 @@ public class Gfx
     public readonly List<Cmd[]> Frames = new List<Cmd[]>();
     public readonly List<float> FrameT = new List<float>();   // 各フレームの記録時刻(秒)。fps が変わってもリプレイの速さを保つ
     float recClock;
-    public void ClearFrames() { Frames.Clear(); FrameT.Clear(); recClock = 0; recT = 0; }
+    public float EvT = -1; public int EvKind;   // ミス(2)・クリア(1)の瞬間 (リプレイの演出に使う)
+    public void MarkEvent(int kind) { if (Recording) { EvT = recClock; EvKind = kind; } }
+    public void ClearFrames() { Frames.Clear(); FrameT.Clear(); recClock = 0; recT = 0; EvT = -1; EvKind = 0; }
     readonly List<Cmd> cur = new List<Cmd>(); float recT;
     public Camera Cam { get { return cam; } }
     public Sprite GetSprite(string name) { return Spr(name); }

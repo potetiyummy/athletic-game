@@ -5,7 +5,7 @@ using UnityEngine;
 
 public partial class SasukeGame
 {
-    string stDir; float stT; int stStep, stIdx = 1; bool botOn, setShot; float botAcc; public bool botFlip;
+    string stDir; float stT; int stStep, stIdx = 1; bool botOn, setShot; float rpOff = -99f; float botAcc; public bool botFlip;   // -rpoff N: 最初の見せ場の N 秒後からリプレイを始める
 
     // 自動操縦用: period 秒ごとに true を返し、botFlip を反転
     public bool botTick(float period) { botAcc += Time.deltaTime; if (botAcc < period) return false; botAcc -= period; botFlip = !botFlip; return true; }
@@ -19,6 +19,7 @@ public partial class SasukeGame
         {
             if (a[i] == "-simple") realQ = false;                       // 画質「シンプル」で試す (保存しない)
             if (a[i] == "-settingsshot") setShot = true;
+            float ro; if (a[i] == "-rpoff" && i + 1 < a.Length && float.TryParse(a[i + 1], out ro)) rpOff = ro;
             int f; if (a[i] == "-fps" && i + 1 < a.Length && int.TryParse(a[i + 1], out f)) { for (int k = 0; k < FpsList.Length; k++) if (FpsList[k] == f) fpsIdx = k; ApplyFps(); }
         }
         for (int i = 0; i < a.Length - 1; i++) if (a[i] == "-selftest") { stDir = a[i + 1]; Directory.CreateDirectory(stDir); if (i + 2 < a.Length) int.TryParse(a[i + 2], out stIdx); }
@@ -41,7 +42,7 @@ public partial class SasukeGame
         else if (stStep == 2 && stT > 5f) { stStep = 3; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "play.png")); }
         else if (stStep == 3 && stT > 5.5f) { stStep = 4; Fail("selftest"); }
         else if (stStep == 4 && stT > 8f) { stStep = 5; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "over.png")); }
-        else if (stStep == 5 && stT > 8.5f) { stStep = 6; StartReplay(); ryaw = 0.75f; rpitch = 0.35f; }
+        else if (stStep == 5 && stT > 8.5f) { stStep = 6; StartReplay(); ryaw = 0.75f; rpitch = 0.35f; if (rpOff > -90f && rEvs.Count > 0) rp = Mathf.Max(0f, rEvs[0].t + rpOff); }
         else if (stStep == 6 && stT > 11f) { stStep = 7; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "replay.png")); }
         else if (stStep == 7 && stT > 12f) { File.WriteAllText(Path.Combine(stDir, "done.txt"), "frames=" + D.Frames.Count + " voiceLines=" + vlines.Count + " failClip=" + (Resources.Load<AudioClip>("Voice/fail") != null ? Resources.Load<AudioClip>("Voice/fail").length.ToString("0.00") : "none")); Application.Quit(); }
     }
@@ -58,7 +59,7 @@ public partial class SasukeGame
             if (botShot == 0 && t > 3f) { botShot = 1; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "play.png")); }
             if (state != St.Play) { stStep = 3; botStart = stT; File.WriteAllText(Path.Combine(stDir, "result.txt"), "state=" + state + " time=" + t.ToString("0.0") + " msg=" + msg); ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "end.png")); }
         }
-        else if (stStep == 3 && stT > botStart + 0.5f) { stStep = 4; StartReplay(); ryaw = 0.75f; rpitch = 0.35f; botStart = stT; }
+        else if (stStep == 3 && stT > botStart + 0.5f) { stStep = 4; StartReplay(); ryaw = 0.75f; rpitch = 0.35f; if (rpOff > -90f && rEvs.Count > 0) rp = Mathf.Max(0f, rEvs[0].t + rpOff); botStart = stT; }
         else if (stStep == 4 && stT > botStart + 1.5f) { stStep = 5; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "replay.png")); botStart = stT; }
         else if (stStep == 5 && stT > botStart + 0.7f) { File.WriteAllText(Path.Combine(stDir, "done.txt"), "frames=" + D.Frames.Count); Application.Quit(); }
     }

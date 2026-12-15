@@ -89,7 +89,7 @@ public partial class SasukeGame : MonoBehaviour
     public void Fail(string r)
     {
         if (state != St.Play) return;
-        state = St.FailAnim; failT = 0; msg = r; Beep(180, 0.5f, 2, 0.1f); Rumble(1f, 500);
+        D.MarkEvent(2); state = St.FailAnim; failT = 0; msg = r; Beep(180, 0.5f, 2, 0.1f); Rumble(1f, 500);
         if (r.Contains("タイムアップ")) Say("fail_time");
         else if (r.Contains("デッドゾーン") || r.Contains("クールダウン")) Say("fail_dz");
         else SayOne("fail", "fail2");
@@ -97,7 +97,7 @@ public partial class SasukeGame : MonoBehaviour
     public void Clear()
     {
         if (state != St.Play) return;
-        total += stTime; lastT = stTime; stTime = 0; state = St.ClearAnim; failT = 0; Fanfare(); Rumble(0.7f, 300);
+        D.MarkEvent(1); total += stTime; lastT = stTime; stTime = 0; state = St.ClearAnim; failT = 0; Fanfare(); Rumble(0.7f, 300);
         if (idx < stages.Length - 1) SayOne("clear", "clear2");
     }
     void EnterIntro() { state = St.Intro; stTime = 0; stages[idx].Init(); Say("intro" + (idx + 1)); }

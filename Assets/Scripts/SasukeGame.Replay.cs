@@ -9,6 +9,50 @@ public partial class SasukeGame
 {
     const float U3 = 0.01f;   // 論理1px = 0.01unit
     St replayReturn; bool replayReal = true, replayInit;
+    // 演出: 忍者に追従するカメラ / 水しぶき・紙吹雪・ほこり / 見せ場の自動スロー
+    struct REv { public float t; public int kind; public Vector3 pos; public float waterY; }   // kind 1=クリア(紙吹雪) 2=ミス(ほこり) 3=着水(水しぶき)
+    readonly List<REv> rEvs = new List<REv>(); readonly List<Vector2> rWin = new List<Vector2>();
+    Vector3[] rNin; float autoSlow = 1f, rcamDist = 6.4f; Vector3 rcamT; bool rcamInit;
+    static float Hash(int i, int s) { unchecked { uint h = (uint)(i * 73856093) ^ (uint)(s * 19349663); h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15; return (h & 0xFFFFFF) / 16777215f; } }
+
+    Vector3 NinAt(float t)
+    {
+        if (rNin == null || rNin.Length == 0) return new Vector3(0, -0.2f, 0);
+        int fi = 0; while (fi + 1 < D.FrameT.Count && D.FrameT[fi + 1] <= t) fi++;
+        int fj = Mathf.Min(fi + 1, rNin.Length - 1);
+        float u = fj > fi ? Mathf.Clamp01((t - D.FrameT[fi]) / Mathf.Max(1e-4f, D.FrameT[fj] - D.FrameT[fi])) : 0f;
+        return Vector3.Lerp(rNin[fi], rNin[fj], u);
+    }
+
+    void PrepareReplay()
+    {
+        int n = D.Frames.Count; rNin = new Vector3[n]; rEvs.Clear(); rWin.Clear();
+        var water = new float[n]; Vector3 last = new Vector3(0, -0.2f, 0);
+        for (int i = 0; i < n; i++)
+        {
+            water[i] = float.NaN;
+            foreach (var c in D.Frames[i])
+            {
+                if (c.k == 5) { last = P3(c.m * Matrix4x4.Translate(new Vector3(c.a, c.b, 0)), 0, -40, 0); }
+                else if (c.k == 6) { last = P3(c.m * Matrix4x4.TRS(new Vector3(c.a, c.b, 0), Quaternion.Euler(0, 0, c.c * Mathf.Rad2Deg), Vector3.one), 0, 50, 0); }
+                else if (c.k == 3 && c.nm == "water") water[i] = P3(c.m, c.a, c.b, 0).y;
+            }
+            rNin[i] = last;
+        }
+        bool splash = false;
+        for (int i = 1; i < n; i++)   // 水面を下向きに通過した瞬間 = 着水
+        {
+            if (float.IsNaN(water[i]) || float.IsNaN(water[i - 1])) continue;
+            if (rNin[i - 1].y >= water[i] && rNin[i].y < water[i] && (rEvs.Count == 0 || D.FrameT[i] - rEvs[rEvs.Count - 1].t > 1f))
+            { rEvs.Add(new REv { t = D.FrameT[i], kind = 3, pos = new Vector3(rNin[i].x, water[i], 0), waterY = water[i] }); splash = true; }
+        }
+        if (D.EvT >= 0 && D.EvKind == 1) rEvs.Add(new REv { t = D.EvT, kind = 1, pos = NinAt(D.EvT) });
+        if (D.EvT >= 0 && D.EvKind == 2 && !splash) rEvs.Add(new REv { t = D.EvT, kind = 2, pos = NinAt(D.EvT) });
+        foreach (var e in rEvs)   // 見せ場はゆっくり
+            rWin.Add(e.kind == 1 ? new Vector2(e.t - 0.05f, e.t + 1.3f) : e.kind == 3 ? new Vector2(e.t - 0.3f, e.t + 0.9f) : new Vector2(e.t - 0.1f, e.t + 0.8f));
+        autoSlow = 1f; rcamInit = false;
+    }
+
     float rp, ryaw, rpitch, rdist = 8.2f, rspeed = 1f; bool rpaused;
     Transform rroot; Light rlight; Material litMat;
     enum PK { Sphere, Box, Cyl, Capsule, Bell }
@@ -22,6 +66,7 @@ public partial class SasukeGame
     void StartReplay()
     {
         if (D.Frames.Count < 2) return;
+        PrepareReplay();
         replayReturn = state; state = St.Replay;
         rp = 0; ryaw = 0.55f; rpitch = 0.28f; rpaused = false; rspeed = 1f;
         var cam = D.Cam; cam.orthographic = false; cam.fieldOfView = 40; cam.nearClipPlane = 0.1f; cam.farClipPlane = 60f;
@@ -59,9 +104,11 @@ public partial class SasukeGame
         if (actP) { ExitReplay(); return; }
         if (rP) rpaused = !rpaused;
         if (lP) rspeed = rspeed < 1f ? 1f : 0.3f;
-        if (!rpaused) rp += dt * rspeed;
+        float want = 1f; foreach (var w in rWin) if (rp >= w.x && rp <= w.y) want = 0.3f;
+        autoSlow = Mathf.MoveTowards(autoSlow, want, dt * 4f);
+        if (!rpaused) rp += dt * rspeed * autoSlow;
         float end = D.FrameT[D.FrameT.Count - 1];
-        if (rp > end) rp = 0;
+        if (rp > end) { rp = 0; autoSlow = 1f; rcamInit = false; }
         ryaw = Mathf.Clamp(ryaw + sx * dt * 1.6f, -1.45f, 1.45f);
         rpitch = Mathf.Clamp(rpitch - sy * dt * 1.0f, -0.1f, 1.2f);
         if (Mathf.Abs(sx) < 0.01f && Mathf.Abs(sy) < 0.01f) ryaw += Mathf.Sin(clock * 0.5f) * dt * 0.25f;   // 操作が無いときはゆっくり揺れる
@@ -375,6 +422,51 @@ public partial class SasukeGame
         }
     }
 
+    static readonly Color[] confetti = { new Color(1f, 0.35f, 0.4f), new Color(1f, 0.82f, 0.25f), new Color(0.35f, 0.85f, 1f), new Color(0.45f, 0.95f, 0.55f), new Color(0.9f, 0.5f, 1f), Color.white };
+    void DrawEffects()
+    {
+        foreach (var e in rEvs)
+        {
+            float t = rp - e.t; if (t < 0f) continue;
+            if (e.kind == 3 && t < 1.7f)   // 水しぶき: 水滴 + ひろがる波紋
+            {
+                int cnt = realQ ? 44 : 18; Color drop = new Color(0.68f, 0.88f, 1f);
+                for (int i = 0; i < cnt; i++)
+                {
+                    float ang = Hash(i, 1) * 6.2832f, sp = 0.5f + Hash(i, 2) * 1.7f, vy = 2.4f + Hash(i, 3) * 3.6f;
+                    float y = vy * t - 4.5f * 9f * 0.1f * t * t * 1.1f; if (y < -0.02f) continue;
+                    Ball(e.pos + new Vector3(Mathf.Cos(ang) * sp * t, y, Mathf.Sin(ang) * sp * t * 0.7f), 2.2f + Hash(i, 4) * 2.8f, drop);
+                }
+                for (int r = 0; r < 2; r++)
+                {
+                    float tt = t - r * 0.18f; if (tt < 0f || tt > 1.4f) continue;
+                    Cyl(e.pos + new Vector3(0, 0.04f, 0), 0.12f + tt * 1.25f, 0.02f, Quaternion.identity, Color.Lerp(new Color(0.8f, 0.94f, 1f), new Color(0.02f, 0.09f, 0.2f), tt / 1.4f), 0.004f);
+                }
+            }
+            else if (e.kind == 1 && t < 3.6f)   // 紙吹雪
+            {
+                int cnt = realQ ? 110 : 40;
+                for (int i = 0; i < cnt; i++)
+                {
+                    float vx = (Hash(i, 1) - 0.5f) * 5f, vy = 2.4f + Hash(i, 2) * 4.6f, vz = (Hash(i, 3) - 0.5f) * 2.4f;
+                    float y = vy * t - 0.5f * 3.4f * t * t; if (y < -3.2f) continue;
+                    Vector3 p = e.pos + new Vector3((Hash(i, 4) - 0.5f) * 0.4f + vx * t + Mathf.Sin(t * 6f + i) * 0.12f * t, 0.3f + y, vz * t);
+                    Quaternion q = Quaternion.Euler(t * (240f + Hash(i, 5) * 360f), t * (180f + Hash(i, 6) * 300f), Hash(i, 7) * 360f);
+                    Box(p, 0.075f, 0.045f, 0.006f, q, confetti[i % confetti.Length], 0.002f);
+                }
+            }
+            else if (e.kind == 2 && t < 0.9f)   // ほこり
+            {
+                int cnt = realQ ? 12 : 6;
+                for (int i = 0; i < cnt; i++)
+                {
+                    float ang = Hash(i, 1) * 6.2832f, sp = 0.3f + Hash(i, 2) * 0.7f, k = t / 0.9f;
+                    Ball(e.pos + new Vector3(Mathf.Cos(ang) * sp * t, 0.1f + t * (0.3f + Hash(i, 3) * 0.5f), Mathf.Sin(ang) * sp * t * 0.6f), 4f + k * 7f, Color.Lerp(new Color(0.78f, 0.76f, 0.7f), new Color(0.35f, 0.38f, 0.5f), k));
+                }
+            }
+        }
+    }
+
     void RenderReplay()
     {
         int fi = 0; while (fi + 1 < D.FrameT.Count && D.FrameT[fi + 1] <= rp) fi++;
@@ -401,20 +493,27 @@ public partial class SasukeGame
                 case 6: NinjaHang3D(c); break;
             }
         }
+        DrawEffects();
         HideUnused();
 
-        // 軌道カメラ (ステージの中心を向く)
-        Vector3 target = new Vector3(0, -0.2f, 0);
+        // 追従カメラ: 忍者を追い、見せ場ではぐっと寄る。スティックで角度を変えられる
+        Vector3 np = NinAt(rp), want3 = Vector3.Lerp(new Vector3(0, -0.2f, 0), np, 0.85f);
+        foreach (var e in rEvs) if (e.kind == 3 && rp >= e.t) want3.y = Mathf.Max(want3.y, e.waterY + 0.1f);   // 水没後はカメラを水面より上に留める
+        float wantDist = 6.4f; foreach (var w in rWin) if (rp >= w.x && rp <= w.y) wantDist = 4.6f;
+        if (!rcamInit) { rcamT = want3; rcamDist = wantDist; rcamInit = true; }
+        float kk = 1f - Mathf.Exp(-Time.unscaledDeltaTime * 4.5f);
+        rcamT = Vector3.Lerp(rcamT, want3, kk); rcamDist = Mathf.Lerp(rcamDist, wantDist, kk * 0.7f);
+        Vector3 target = rcamT;
         var cam = D.Cam;
         Quaternion rot = Quaternion.Euler(rpitch * Mathf.Rad2Deg, ryaw * Mathf.Rad2Deg, 0);
-        cam.transform.position = target + rot * new Vector3(0, 0, -rdist);
+        cam.transform.position = target + rot * new Vector3(0, 0, -rcamDist);
         cam.transform.LookAt(target);
         rlight.transform.rotation = Quaternion.Euler(48, -28 + ryaw * 20f, 0);
 
         float end = D.FrameT[D.FrameT.Count - 1];
         D.FillRect(0, 0, W, 40, new Color(0, 0, 0, 0.55f));
-        D.Txt("3D REPLAY" + (rpaused ? "  (一時停止)" : rspeed < 1f ? "  (スロー)" : ""), 14, 28, 20, Hx("#ffd24a"), 0);
-        D.Txt("スティック: カメラ  L: スロー  R: 一時停止  A: もどる", W - 14, 28, 15, Color.white, 2);
+        D.Txt("3D REPLAY" + (rpaused ? "  (一時停止)" : rspeed < 1f ? "  (スロー)" : autoSlow < 0.9f ? "  (スロー)" : ""), 14, 28, 20, Hx("#ffd24a"), 0);
+        D.Txt("スティック: カメラの角度  L: スロー  R: 一時停止  A: もどる", W - 14, 28, 15, Color.white, 2);
         D.Bar(280, 510, 400, 8, Mathf.Clamp01(rp / Mathf.Max(0.01f, end)), Hx("#4ade80"));
         Subtitle();
     }
