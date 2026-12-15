@@ -57,17 +57,24 @@ public class Gfx
         // 文字用 Canvas (Screen Space - Camera)
         var cvGo = new GameObject("TextCanvas"); cvGo.transform.SetParent(host.transform, false);
         var cv = cvGo.AddComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceCamera; cv.worldCamera = cam; cv.planeDistance = 1f; cv.sortingOrder = 100;
-        var sc = cvGo.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        var sc = scaler = cvGo.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         sc.referenceResolution = new Vector2(W, H); sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 0.5f;
         canvasRt = cvGo.GetComponent<RectTransform>();
         UpdateViewport();
     }
 
+    // 画面の比率が 16:9 と違うときは、黒い帯を出さず拡大して画面全体を埋める (はみ出す部分は見えなくなる)
+    float offX, offY, ortho = H * U / 2f; CanvasScaler scaler;
+    public float VisX0 { get { return offX; } }  public float VisX1 { get { return W - offX; } }
+    public float VisY0 { get { return offY; } }  public float VisY1 { get { return H - offY; } }
     void UpdateViewport()
     {
-        float sa = (float)Screen.width / Screen.height, ta = W / H;
-        Rect r = sa > ta ? new Rect((1 - ta / sa) / 2f, 0, ta / sa, 1) : new Rect(0, (1 - sa / ta) / 2f, 1, sa / ta);
-        cam.rect = r;
+        float sa = (float)Screen.width / Mathf.Max(1, Screen.height), ta = W / H;
+        float visW = sa > ta ? W : H * sa, visH = sa > ta ? W / sa : H;   // 画面に見える論理座標の範囲
+        offX = (W - visW) / 2f; offY = (H - visH) / 2f; ortho = visH * U / 2f;
+        cam.rect = new Rect(0, 0, 1, 1);
+        if (cam.orthographic) cam.orthographicSize = ortho;
+        if (scaler != null) scaler.matchWidthOrHeight = sa > ta ? 0f : 1f;
     }
 
     // ---- frame ----
@@ -88,7 +95,7 @@ public class Gfx
     public Sprite GetSprite(string name) { return Spr(name); }
     public void ResetCam()
     {
-        cam.orthographic = true; cam.orthographicSize = H * U / 2f;
+        cam.orthographic = true; cam.orthographicSize = ortho;
         cam.transform.position = new Vector3(0, 0, -10); cam.transform.rotation = Quaternion.identity;
     }
     bool On { get { return Recording && sup == 0 && !Ui; } }
@@ -195,8 +202,31 @@ public class Gfx
         tx.text = s; tx.fontSize = Mathf.RoundToInt(sz); tx.color = c;
         tx.alignment = al == 0 ? TextAnchor.UpperLeft : al == 1 ? TextAnchor.UpperCenter : TextAnchor.UpperRight;
         var rt = tx.rectTransform; rt.pivot = new Vector2(al == 0 ? 0f : al == 1 ? 0.5f : 1f, 1f);
-        rt.sizeDelta = new Vector2(1400, sz * 1.5f);
-        rt.anchoredPosition = new Vector2(p.x, -(p.y - sz * 0.85f));
+        // 画面からはみ出す文字は、使える幅に収まるように折り返す (どの画面サイズでも見切れないように)
+        const float Mg = 12f;
+        float lo = offX + Mg, hi = W - offX - Mg;
+        float avail = al == 0 ? hi - p.x : al == 1 ? 2f * Mathf.Min(p.x - lo, hi - p.x) : p.x - lo;
+        avail = Mathf.Max(avail, 120f);
+        float yy = p.y - sz * 0.85f;
+        if (MeasureW(tx, s, sz) > avail)
+        {
+            tx.horizontalOverflow = HorizontalWrapMode.Wrap;
+            rt.sizeDelta = new Vector2(avail, 2000f);
+            float ph = tx.preferredHeight;
+            rt.sizeDelta = new Vector2(avail, ph);
+            if (yy + ph > H - offY - Mg) yy = Mathf.Max(offY + Mg, H - offY - Mg - ph);      // 下にはみ出すなら上へずらす
+        }
+        else { tx.horizontalOverflow = HorizontalWrapMode.Overflow; rt.sizeDelta = new Vector2(1400, sz * 1.5f); }
+        rt.anchoredPosition = new Vector2(p.x - offX, -(yy - offY));
+    }
+    readonly Dictionary<string, float> measured = new Dictionary<string, float>();
+    float MeasureW(Text tx, string s, float sz)
+    {
+        string key = s + "|" + sz; float w;
+        if (measured.TryGetValue(key, out w)) return w;
+        tx.horizontalOverflow = HorizontalWrapMode.Overflow; w = tx.preferredWidth;
+        if (measured.Count > 600) measured.Clear();
+        measured[key] = w; return w;
     }
 
     public void Bar(float x, float y, float w, float h, float v, Color c)

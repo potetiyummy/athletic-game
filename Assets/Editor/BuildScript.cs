@@ -8,7 +8,7 @@ using UnityEngine;
 // Unity -batchmode -quit -executeMethod BuildScript.BuildWindows64   (or BuildWindows32)
 public static class BuildScript
 {
-    public const string Version = "1.0.12";
+    public const string Version = "1.0.13";
 
     public static void BuildWindows64() { Build(BuildTarget.StandaloneWindows64, "Build/win64"); }
     public static void BuildWindows32() { Build(BuildTarget.StandaloneWindows, "Build/win32"); }
