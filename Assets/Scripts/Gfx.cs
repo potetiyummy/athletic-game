@@ -78,12 +78,21 @@ public class Gfx
     }
 
     // ---- frame ----
-    public void Begin() { UpdateViewport(); n = 0; tn = 0; M = Matrix4x4.identity; stack.Clear(); cur.Clear(); Ui = false; sup = 0; }
+    public void Begin() { UpdateViewport(); n = 0; tn = 0; M = Matrix4x4.identity; stack.Clear(); cur.Clear(); ui = false; uiFit = false; uiS = 1f; sup = 0; }
     // ---- 3Dリプレイ用: 描画命令を 30Hz で記録する (スプライトではなく「何を描いたか」を残す) ----
     // k: 0=矩形(a,b=x,y c,d=w,h) 1=円(a,b=中心 c=半径) 2=線(a,b→c,d  e=太さ) 3=画像(m=変換 a,b=中心 c,d=幅高 nm=名前)
     //    5=立ち姿(a,b=足元 c=lean d=crouch e=arms f=leg) 6=ぶら下がり(a,b=手元 c=角度 d=kick)
     public struct Cmd { public int k; public string nm; public Matrix4x4 m; public float a, b, c, d, e, f; public Color col; }
-    public bool Recording, Ui; int sup;
+    public bool Recording; int sup;
+    bool ui; public bool Ui { get { return ui; } set { ui = value; if (value) UiFit(); } }
+    // UI (文字・パネル・ゲージ) は、拡大で切れないように、見える範囲に収まる大きさに縮めて配置する
+    bool uiFit; float uiS = 1f;
+    public void UiFit()
+    {
+        if (uiFit) return; uiFit = true;
+        float visW = W - 2 * offX, visH = H - 2 * offY; uiS = Mathf.Min(visW / W, visH / H);
+        M = Matrix4x4.Translate(new Vector3(W / 2f, H / 2f, 0)) * Matrix4x4.Scale(new Vector3(uiS, uiS, 1)) * Matrix4x4.Translate(new Vector3(-W / 2f, -H / 2f, 0));
+    }
     public readonly List<Cmd[]> Frames = new List<Cmd[]>();
     public readonly List<float> FrameT = new List<float>();   // 各フレームの記録時刻(秒)。fps が変わってもリプレイの速さを保つ
     float recClock;
@@ -174,7 +183,18 @@ public class Gfx
         Pop(); return true;
     }
 
-    public void FillRect(float x, float y, float w, float h, Color c) { Rec(0, null, M, x, y, w, h, 0, 0, c); Place(Get(sqr), x + w / 2f, y + h / 2f, w, h, c); }
+    public void FillRect(float x, float y, float w, float h, Color c)
+    {
+        if (uiFit && stack.Count == 0)   // 画面の端までのパネルは、見える範囲の端まで伸ばす
+        {
+            float x0 = (offX - W / 2f) / uiS + W / 2f, x1 = (W - offX - W / 2f) / uiS + W / 2f, y0 = (offY - H / 2f) / uiS + H / 2f, y1 = (H - offY - H / 2f) / uiS + H / 2f;
+            float r = x + w, b = y + h;
+            if (x <= 0.5f) x = Mathf.Min(x, x0 - 1f); if (r >= W - 0.5f) r = Mathf.Max(r, x1 + 1f);
+            if (y <= 0.5f) y = Mathf.Min(y, y0 - 1f); if (b >= H - 0.5f) b = Mathf.Max(b, y1 + 1f);
+            w = r - x; h = b - y;
+        }
+        Rec(0, null, M, x, y, w, h, 0, 0, c); Place(Get(sqr), x + w / 2f, y + h / 2f, w, h, c);
+    }
     public void Circle(float x, float y, float r, Color c) { Rec(1, null, M, x, y, r, 0, 0, 0, c); Place(Get(cir), x, y, r * 2f, r * 2f, c); }
     public void Line(float x1, float y1, float x2, float y2, float wd, Color c)
     {
@@ -197,6 +217,7 @@ public class Gfx
             t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0, 1);
             tpool.Add(t);
         }
+        sz *= M.lossyScale.x;   // UI の縮小に合わせて文字も縮める
         var tx = tpool[tn++]; tx.gameObject.SetActive(true);
         Vector3 p = M.MultiplyPoint3x4(new Vector3(x, y, 0));
         tx.text = s; tx.fontSize = Mathf.RoundToInt(sz); tx.color = c;

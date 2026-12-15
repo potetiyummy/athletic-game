@@ -194,7 +194,7 @@ public partial class SasukeGame : MonoBehaviour
         if (RenderUpdate()) return;
         if (state == St.Title)
         {
-            D.Bg(); D.Water();
+            D.Bg(); D.Water(); D.UiFit();
             D.Txt("ATHLETIC GAME", W / 2, 190, 76, Hx("#ff8a1f"));
             D.Txt("～ 完全制覇への" + stages.Length + "ステージ ～", W / 2, 235, 24, Hx("#ffd24a"));
             D.Txt(pad != null ? "接続中: " + pad.displayName : "コントローラーのボタンを押して接続 (キーボードでも遊べます)", W / 2, 300, 18, pad != null ? Hx("#4ade80") : Hx("#9fd0ff"));

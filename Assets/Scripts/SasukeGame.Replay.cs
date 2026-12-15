@@ -511,6 +511,7 @@ public partial class SasukeGame
         rlight.transform.rotation = Quaternion.Euler(48, -28 + ryaw * 20f, 0);
 
         float end = D.FrameT[D.FrameT.Count - 1];
+        D.UiFit();
         D.FillRect(0, 0, W, 40, new Color(0, 0, 0, 0.55f));
         D.Txt("3D REPLAY" + (rpaused ? "  (一時停止)" : rspeed < 1f ? "  (スロー)" : autoSlow < 0.9f ? "  (スロー)" : ""), 14, 28, 20, Hx("#ffd24a"), 0);
         D.Txt("スティック: カメラの角度  L: スロー  R: 一時停止  A: もどる", W - 14, 28, 15, Color.white, 2);

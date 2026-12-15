@@ -55,7 +55,7 @@ public partial class SasukeGame
 
     void RenderSettingsMenu()
     {
-        D.Bg(); D.Water();
+        D.Bg(); D.Water(); D.UiFit();
         D.FillRect(0, 0, W, W, new Color(0, 0, 0, 0.45f));
         D.Txt(setPage == 0 ? "設定" : "設定 > ビデオ", W / 2, 120, 44, Hx("#ffd24a"));
         string[] names, vals;

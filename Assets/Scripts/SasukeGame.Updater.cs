@@ -163,7 +163,7 @@ public partial class SasukeGame
     bool RenderUpdate()
     {
         if (state != St.Checking && state != St.UpdatePrompt && state != St.Downloading && state != St.UpdateError) return false;
-        D.Bg(); D.Water();
+        D.Bg(); D.Water(); D.UiFit();
         D.Txt("ATHLETIC GAME", W / 2, 190, 76, Hx("#ff8a1f"));
         D.FillRect(0, 260, W, 200, new Color(0, 0, 0, 0.85f));
         switch (state)
