@@ -87,6 +87,13 @@ public class Gfx
     bool ui; public bool Ui { get { return ui; } set { ui = value; if (value) UiFit(); } }
     // UI (文字・パネル・ゲージ) は、拡大で切れないように、見える範囲に収まる大きさに縮めて配置する
     bool uiFit; float uiS = 1f;
+    // 画面上の位置(ピクセル, 左下原点) → UI の論理座標 (UiFit 後の座標系)
+    public Vector2 ToUi(Vector2 sp)
+    {
+        float visW = W - 2 * offX, visH = H - 2 * offY, s = Mathf.Min(visW / W, visH / H);
+        float x = offX + sp.x / Mathf.Max(1, Screen.width) * visW, y = offY + (1f - sp.y / Mathf.Max(1, Screen.height)) * visH;
+        return new Vector2((x - W / 2f) / s + W / 2f, (y - H / 2f) / s + H / 2f);
+    }
     public void UiFit()
     {
         if (uiFit) return; uiFit = true;
@@ -217,6 +224,7 @@ public class Gfx
             t.rectTransform.anchorMin = t.rectTransform.anchorMax = new Vector2(0, 1);
             tpool.Add(t);
         }
+        s = SasukeGame.I.Ops(s);   // コントローラー / キーボードで操作の呼び方を切り替える
         sz *= M.lossyScale.x;   // UI の縮小に合わせて文字も縮める
         var tx = tpool[tn++]; tx.gameObject.SetActive(true);
         Vector3 p = M.MultiplyPoint3x4(new Vector3(x, y, 0));

@@ -23,11 +23,16 @@ public partial class SasukeGame : MonoBehaviour
     public float sx, sy; public bool act, actP, actR, lP, rP, startP, lH, rH;
     bool pvAct, pvL, pvR, pvSt;
     Gamepad pad;
+    bool forceKb;   // テスト用: -keyboard でコントローラーを無視する
+    public bool PadOn { get { return pad != null; } }
+    // マウス: 位置は UI の論理座標。クリックは押した瞬間だけ true (Step の最初の1回だけ有効)
+    Vector2 mPos, mPosPrev; bool mClick, mRight, mBlock; float mWheel;
+    bool MouseOverRect(float x0, float y0, float x1, float y1) { return mPos.x >= x0 && mPos.x <= x1 && mPos.y >= y0 && mPos.y <= y1; }
     static float Dz(float v) { return Mathf.Abs(v) < 0.25f ? 0f : v; }
 
     void Poll()
     {
-        pad = Gamepad.current; var kb = Keyboard.current;
+        pad = forceKb ? null : Gamepad.current; var kb = Keyboard.current;
         float x = 0, y = 0; bool a = false, l = false, r = false, st = false;
         if (pad != null)
         {
@@ -49,6 +54,15 @@ public partial class SasukeGame : MonoBehaviour
             if (kb.downArrowKey.isPressed) y = 1;
             a |= kb.spaceKey.isPressed || kb.enterKey.isPressed || kb.zKey.isPressed;
             l |= kb.aKey.isPressed; r |= kb.dKey.isPressed; st |= kb.escapeKey.isPressed;
+        }
+        var ms = Mouse.current; mClick = mRight = false; mWheel = 0f;
+        if (ms != null)
+        {
+            mPosPrev = mPos; mPos = D.ToUi(ms.position.ReadValue());
+            mClick = ms.leftButton.wasPressedThisFrame; mRight = ms.rightButton.wasPressedThisFrame; mWheel = ms.scroll.ReadValue().y;
+            bool menuSt = state == St.Title || state == St.Settings;
+            if (!ms.leftButton.isPressed) mBlock = false; else if (menuSt) mBlock = true;   // メニューで押したクリックを、次の画面の決定に持ち越さない
+            if (!menuSt && !mBlock) a |= ms.leftButton.isPressed;    // 左クリック = 決定 / ジャンプ(下ボタン)
         }
         sx = x; sy = y;
         actP = a && !pvAct; actR = !a && pvAct; lP = l && !pvL; rP = r && !pvR; startP = st && !pvSt;
@@ -130,7 +144,7 @@ public partial class SasukeGame : MonoBehaviour
         for (int k = 0; k < n; k++)
         {
             Step(sub); SelfTestStep(sub);
-            actP = false; actR = false; lP = false; rP = false; startP = false;   // 押した瞬間の判定は最初の1回だけ
+            actP = false; actR = false; lP = false; rP = false; startP = false; mClick = false; mRight = false; mWheel = 0f;   // 押した瞬間の判定は最初の1回だけ
         }
         D.Begin(); Render(); D.End();
     }
@@ -142,9 +156,7 @@ public partial class SasukeGame : MonoBehaviour
         switch (state)
         {
             case St.Title:
-                if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame) ToggleCommentary();
-                if (rP) { OpenSettings(); break; }
-                if (actP) { idx = 0; total = 0; cont = 0; EnterIntro(); Beep(660, 0.1f); } break;
+                TitleStep(); break;
             case St.Intro: if (actP) { StartStage(); Beep(880, 0.15f); } break;
             case St.Play:
                 stTime += dt; stages[idx].Update(dt);
@@ -197,13 +209,12 @@ public partial class SasukeGame : MonoBehaviour
             D.Bg(); D.Water(); D.UiFit();
             D.Txt("ATHLETIC GAME", W / 2, 190, 76, Hx("#ff8a1f"));
             D.Txt("～ 完全制覇への" + stages.Length + "ステージ ～", W / 2, 235, 24, Hx("#ffd24a"));
-            D.Txt(pad != null ? "接続中: " + pad.displayName : "コントローラーのボタンを押して接続 (キーボードでも遊べます)", W / 2, 300, 18, pad != null ? Hx("#4ade80") : Hx("#9fd0ff"));
-            D.Txt("Aボタン / Space でスタート", W / 2, 400 + Mathf.Sin(clock * 5) * 3, 28, Color.white);
-            if (best > 0) D.Txt("BEST  " + Fmt(best), W / 2, 450, 22, Hx("#ffd24a"));
-            D.Txt("キーボード: ←↑↓→=スティック / Space=ボタン / A,D=L,R / Esc=タイトル", W / 2, 515, 14, Hx("#778899"));
+            D.Txt(pad != null ? "接続中: " + pad.displayName : "キーボード・マウスで操作中 (コントローラーのボタンを押すと切り替わります)", W / 2, 300, 18, pad != null ? Hx("#4ade80") : Hx("#9fd0ff"));
+            RenderTitleMenu();
+            if (best > 0) D.Txt("BEST  " + Fmt(best), W / 2, 476, 20, Hx("#ffd24a"));
+            if (!PadOn) D.Txt("キーボード: ←↑↓→=移動 / Space=決定・ジャンプ / A,D=L,R / Esc=タイトル　マウス: 左クリック=決定・ジャンプ", W / 2, 515, 14, Hx("#778899"));
             D.Ninja(W / 2, 372, 0, 0, 2);
-            D.Txt("実況 " + (cmtOn ? "ON" : "OFF") + " (Cキーで切替)　VOICEVOX:ずんだもん", W / 2, 490, 14, Hx("#778899"));
-            D.Txt("Rボタン / D キー: 設定 (ビデオ品質・フレームレート)", W / 2, 470, 14, Hx("#9fd0ff"));
+            D.Txt("実況 " + (cmtOn ? "ON" : "OFF") + (PadOn ? " (設定で切替)" : " (Cキーで切替)") + "　VOICEVOX:ずんだもん", W / 2, 490, 14, Hx("#778899"));
             return;
         }
         if (state == St.Settings) { RenderSettingsMenu(); return; }

@@ -5,7 +5,7 @@ using UnityEngine;
 
 public partial class SasukeGame
 {
-    string stDir; float stT; int stStep, stIdx = 1; bool botOn, setShot; float rpOff = -99f; float botAcc; public bool botFlip;   // -rpoff N: 最初の見せ場の N 秒後からリプレイを始める
+    string stDir; float stT; int stStep, stIdx = 1; bool botOn, setShot, titleShot; float rpOff = -99f; float botAcc; public bool botFlip;   // -rpoff N: 最初の見せ場の N 秒後からリプレイを始める
 
     // 自動操縦用: period 秒ごとに true を返し、botFlip を反転
     public bool botTick(float period) { botAcc += Time.deltaTime; if (botAcc < period) return false; botAcc -= period; botFlip = !botFlip; return true; }
@@ -19,6 +19,8 @@ public partial class SasukeGame
         {
             if (a[i] == "-simple") realQ = false;                       // 画質「シンプル」で試す (保存しない)
             if (a[i] == "-settingsshot") setShot = true;
+            if (a[i] == "-titleshot") titleShot = true;
+            if (a[i] == "-keyboard") forceKb = true;
             float ro; if (a[i] == "-rpoff" && i + 1 < a.Length && float.TryParse(a[i + 1], out ro)) rpOff = ro;
             int f; if (a[i] == "-fps" && i + 1 < a.Length && int.TryParse(a[i + 1], out f)) { for (int k = 0; k < FpsList.Length; k++) if (FpsList[k] == f) fpsIdx = k; ApplyFps(); }
         }
@@ -30,6 +32,13 @@ public partial class SasukeGame
         if (stDir == null) return;
         stT += dt;
         if (botOn) { BotStep(); return; }
+        if (titleShot)
+        {
+            if (stStep == 0 && stT > 1.5f) { stStep = 1; state = St.Title; titleSel = 1; }
+            else if (stStep == 1 && stT > 2.5f) { stStep = 2; ScreenCapture.CaptureScreenshot(Path.Combine(stDir, "title.png")); }
+            else if (stStep == 2 && stT > 3.5f) { Application.Quit(); }
+            return;
+        }
         if (setShot)
         {
             if (stStep == 0 && stT > 1f) { stStep = 1; OpenSettings(); setPage = 1; setSel = 1; fpsIdx = 12; ApplyFps(); }
