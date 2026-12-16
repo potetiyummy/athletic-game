@@ -46,7 +46,7 @@ public partial class SasukeGame
             }
         if (Keyboard.current != null && Keyboard.current.cKey.wasPressedThisFrame) ToggleCommentary();
         if (rP) { OpenSettings(); return; }                              // 従来の近道 (R ボタン / D キー)
-        if (!actP && !mAct) return;
+        if (!okP && !mAct) return;     // A ボタンだけで決定 (B ボタンでは始まらない)
         if (titleSel == 0) { idx = 0; total = 0; cont = 0; EnterIntro(); Beep(660, 0.1f); }
         else OpenSettings();
     }
@@ -66,7 +66,7 @@ public partial class SasukeGame
     // ---- 操作の呼び方: コントローラー接続時はボタン名、非接続時はキー・マウスの名前で表示する ----
     static readonly string[,] KeyWords = {
         { "スティック: カメラの角度  L: スロー  R: 一時停止  A: もどる", "←↑↓→: カメラの角度  A: スロー  D: 一時停止  Space: もどる" },
-        { "Aボタン / Space", "Space" }, { "Aボタン", "Space" }, { "下ボタン(B)", "Space" }, { "下ボタン(A)", "Space" }, { "下ボタン", "Space" }, { "+ボタン", "Esc" },
+        { "Aボタン / Space", "Space" }, { "Aボタン", "Space" }, { "下ボタン(B)", "Space" }, { "下ボタン(A)", "Space" }, { "下ボタン", "Space" }, { "+ボタン", "Esc" }, { "Bボタン", "X" },
         { "Rボタン(D)", "D" }, { "Rボタン", "D" }, { "L と R(または ZL / ZR)", "A と D" }, { "L と R", "A と D" }, { "L / R", "A / D" },
         { "左スティック", "矢印キー" }, { "スティック", "矢印キー" },
     };
@@ -90,34 +90,34 @@ public partial class SasukeGame
         if (v != 0 && v != setPrevV) { setSel = (setSel + v + items) % items; Beep(500, 0.03f); }
         int hd = (h != 0 && h != setPrevH) ? h : 0;
         setPrevV = v; setPrevH = h;
-        bool ok = actP;
+        bool ok = okP, mOk = false;
         if (!PadOn)   // マウス: 行の上に乗せると選択、左クリックで決定 / 右クリック・ホイールで値を変更
         {
             for (int i = 0; i < items; i++)
                 if (MouseOverRect(W / 2 - 300, 220 + i * 70 - 40, W / 2 + 300, 220 + i * 70 + 16))
                 {
                     if ((mPos - mPosPrev).sqrMagnitude > 0.01f || mClick || mRight) setSel = i;
-                    if (setSel == i) { if (mClick) ok = true; if (mRight) hd = -1; else if (mWheel > 0.1f) hd = -1; else if (mWheel < -0.1f) hd = 1; }
+                    if (setSel == i) { if (mClick) { ok = true; mOk = true; } if (mRight) hd = -1; else if (mWheel > 0.1f) hd = -1; else if (mWheel < -0.1f) hd = 1; }
                 }
         }
+        // スティック・十字キー: 項目の移動 / 横: 値の切り替え / A: 項目の選択 / B: 1画面もどる
         if (setPage == 0)
         {
-            if (ok || hd != 0)
-            {
-                if (setSel == 0 && ok) { setPage = 1; setSel = 0; Beep(700, 0.05f); }
-                else if (setSel == 1) { ToggleCommentary(); }
-                else if (setSel == 2 && ok) state = St.Title;
-            }
+            if (backP) { state = St.Title; Beep(500, 0.04f); return; }
+            if (setSel == 0 && ok) { setPage = 1; setSel = 0; Beep(700, 0.05f); }
+            else if (setSel == 1 && (hd != 0 || mOk)) ToggleCommentary();
+            else if (setSel == 2 && ok) { state = St.Title; Beep(500, 0.04f); }
         }
         else
         {
-            if (setSel == 0 && (ok || hd != 0)) { realQ = !realQ; Beep(realQ ? 800 : 600, 0.05f); SaveSettings(); }
-            else if (setSel == 1 && (ok || hd != 0))
+            if (backP) { setPage = 0; setSel = 0; Beep(500, 0.04f); return; }
+            if (setSel == 0 && (hd != 0 || mOk)) { realQ = !realQ; Beep(realQ ? 800 : 600, 0.05f); SaveSettings(); }
+            else if (setSel == 1 && (hd != 0 || mOk))
             {
                 int d = hd != 0 ? hd : 1;
                 fpsIdx = (fpsIdx + d + FpsList.Length) % FpsList.Length; ApplyFps(); SaveSettings(); Beep(600, 0.04f);
             }
-            else if (setSel == 2 && ok) { setPage = 0; setSel = 0; }
+            else if (setSel == 2 && ok) { setPage = 0; setSel = 0; Beep(500, 0.04f); }
         }
     }
 
@@ -134,7 +134,8 @@ public partial class SasukeGame
             float y = 220 + i * 70; bool sel = i == setSel;
             if (sel) D.FillRect(W / 2 - 300, y - 40, 600, 56, new Color(1f, 0.82f, 0.29f, 0.22f));
             D.Txt(names[i], W / 2 - 240, y, 32, sel ? Hx("#ffd24a") : Color.white, 0);
-            if (vals[i].Length > 0) D.Txt((sel && setPage == 1 ? "◀  " : "") + vals[i] + (sel && setPage == 1 ? "  ▶" : ""), W / 2 + 270, y, 32, sel ? Hx("#4ade80") : Hx("#9fd0ff"), 2);
+            bool arrows = sel && (setPage == 1 ? i < 2 : i == 1);
+            if (vals[i].Length > 0) D.Txt((arrows ? "◀  " : "") + vals[i] + (arrows ? "  ▶" : ""), W / 2 + 270, y, 32, sel ? Hx("#4ade80") : Hx("#9fd0ff"), 2);
         }
         string help = setPage == 1 && setSel == 0 ? "シンプル: 軽い 3D リプレイ　リアル: 細かい 3D モデルと影" : setPage == 1 && setSel == 1 ? "10 〜 120 fps、または無制限 (高いほどなめらか)" : "";
         D.Txt(help, W / 2, 440, 18, Hx("#9fd0ff"));
@@ -144,6 +145,6 @@ public partial class SasukeGame
             D.Txt("右寄せの長い文字列も、画面の外に出ないで、ちゃんと折り返されるはずです。右寄せの長い文字列も確認します。", W - 14, 28, 18, Hx("#ffd24a"), 2);
             D.Txt("左寄せの長い文字列も、画面の右端から出ないで、ちゃんと折り返されるはずです。左寄せの長い文字列も確認します。", 14, 80, 18, Hx("#4ade80"), 0);
         }
-        D.Txt(PadOn ? "↑↓: えらぶ　←→: 変更　Aボタン: 決定　+ボタン: タイトルへ" : "↑↓: えらぶ　←→: 変更　Space: 決定　Esc: タイトルへ　　マウス: クリック=決定 / 右クリック・ホイール=変更", W / 2, 505, 16, Hx("#778899"));
+        D.Txt(PadOn ? "↑↓: 移動　←→: 切り替え　Aボタン: 選択　Bボタン: もどる　+ボタン: タイトルへ" : "↑↓: 移動　←→: 切り替え　Space: 選択　X: もどる　Esc: タイトルへ　　マウス: クリック=選択 / 右クリック・ホイール=切り替え", W / 2, 505, 16, Hx("#778899"));
     }
 }

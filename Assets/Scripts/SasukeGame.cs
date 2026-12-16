@@ -24,6 +24,7 @@ public partial class SasukeGame : MonoBehaviour
     bool pvAct, pvL, pvR, pvSt;
     Gamepad pad;
     bool forceKb;   // テスト用: -keyboard でコントローラーを無視する
+    public bool okP, backP; bool pvOkB, pvBackB;   // A ボタン(決定) / B ボタン(もどる) だけの押した瞬間 (メニュー用)
     public bool PadOn { get { return pad != null; } }
     // マウス: 位置は UI の論理座標。クリックは押した瞬間だけ true (Step の最初の1回だけ有効)
     Vector2 mPos, mPosPrev; bool mClick, mRight, mBlock; float mWheel;
@@ -33,7 +34,7 @@ public partial class SasukeGame : MonoBehaviour
     void Poll()
     {
         pad = forceKb ? null : Gamepad.current; var kb = Keyboard.current;
-        float x = 0, y = 0; bool a = false, l = false, r = false, st = false;
+        float x = 0, y = 0; bool a = false, l = false, r = false, st = false, okNow = false, backNow = false;
         if (pad != null)
         {
             Vector2 s = pad.leftStick.ReadValue(); x = Dz(s.x); y = Dz(-s.y); // y: 下が正
@@ -41,6 +42,8 @@ public partial class SasukeGame : MonoBehaviour
             l = pad.leftShoulder.isPressed || pad.leftTrigger.isPressed;
             r = pad.rightShoulder.isPressed || pad.rightTrigger.isPressed;
             st = pad.startButton.isPressed;
+            bool nin = pad.layout.IndexOf("Switch", System.StringComparison.OrdinalIgnoreCase) >= 0;   // 任天堂配列は A=右 / B=下、それ以外は A=下 / B=右
+            okNow = nin ? pad.buttonEast.isPressed : pad.buttonSouth.isPressed; backNow = nin ? pad.buttonSouth.isPressed : pad.buttonEast.isPressed;
             if (pad.dpad.left.isPressed) x = -1;
             if (pad.dpad.right.isPressed) x = 1;
             if (pad.dpad.up.isPressed) y = -1;
@@ -53,6 +56,7 @@ public partial class SasukeGame : MonoBehaviour
             if (kb.upArrowKey.isPressed) y = -1;
             if (kb.downArrowKey.isPressed) y = 1;
             a |= kb.spaceKey.isPressed || kb.enterKey.isPressed || kb.zKey.isPressed;
+            okNow |= kb.spaceKey.isPressed || kb.enterKey.isPressed || kb.zKey.isPressed; backNow |= kb.xKey.isPressed || kb.backspaceKey.isPressed;
             l |= kb.aKey.isPressed; r |= kb.dKey.isPressed; st |= kb.escapeKey.isPressed;
         }
         var ms = Mouse.current; mClick = mRight = false; mWheel = 0f;
@@ -65,6 +69,7 @@ public partial class SasukeGame : MonoBehaviour
             if (!menuSt && !mBlock) a |= ms.leftButton.isPressed;    // 左クリック = 決定 / ジャンプ(下ボタン)
         }
         sx = x; sy = y;
+        okP = okNow && !pvOkB; backP = backNow && !pvBackB; pvOkB = okNow; pvBackB = backNow;
         actP = a && !pvAct; actR = !a && pvAct; lP = l && !pvL; rP = r && !pvR; startP = st && !pvSt;
         act = a; pvAct = a; pvL = l; pvR = r; pvSt = st; lH = l; rH = r;
     }
@@ -144,7 +149,7 @@ public partial class SasukeGame : MonoBehaviour
         for (int k = 0; k < n; k++)
         {
             Step(sub); SelfTestStep(sub);
-            actP = false; actR = false; lP = false; rP = false; startP = false; mClick = false; mRight = false; mWheel = 0f;   // 押した瞬間の判定は最初の1回だけ
+            actP = false; actR = false; lP = false; rP = false; startP = false; mClick = false; mRight = false; mWheel = 0f; okP = false; backP = false;   // 押した瞬間の判定は最初の1回だけ
         }
         D.Begin(); Render(); D.End();
     }

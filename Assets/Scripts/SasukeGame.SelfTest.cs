@@ -9,7 +9,33 @@ public partial class SasukeGame
 
     // 自動操縦用: period 秒ごとに true を返し、botFlip を反転
     public bool botTick(float period) { botAcc += Time.deltaTime; if (botAcc < period) return false; botAcc -= period; botFlip = !botFlip; return true; }
-    void BotInput() { if (botOn && state == St.Play) stages[idx].Bot(); }
+    void BotInput() { if (botOn && state == St.Play) stages[idx].Bot(); NavTest(); }
+
+    // -navtest <dir>: 設定画面の操作 (移動 / A で選択 / 横で切り替え / B でもどる) を入力注入で確かめる
+    bool navTest; float navT; int navI; string navLog = "";
+    void NavTest()
+    {
+        if (!navTest) return;
+        navT += Time.deltaTime; if (navT < 0.4f) return; navT = 0f;
+        // 動作ごとに 1 回の入力を注入し、その後の状態を記録する
+        string[] act = { "title:right", "title:A", "set:A", "page:down", "page:left", "page:left", "page:up", "page:left", "page:B", "set:B" };
+        if (navI > 0) navLog += act[navI - 1] + " -> " + state + "/p" + setPage + "/sel" + setSel + "/q" + (realQ ? "real" : "simple") + "/fps" + FpsList[fpsIdx] + "/cmt" + (cmtOn ? 1 : 0) + "\n";
+        if (navI >= act.Length) { File.WriteAllText(Path.Combine(stDir, "nav.txt"), navLog); Application.Quit(); navTest = false; return; }
+        if (navI == 0) { state = St.Title; titleSel = 0; }
+        switch (act[navI])
+        {
+            case "title:right": sx = 1; break;
+            case "title:A": okP = true; break;
+            case "set:down": sy = 1; break;
+            case "set:A": okP = true; break;
+            case "page:down": sy = 1; break;
+            case "page:up": sy = -1; break;
+            case "page:left": sx = -1; break;
+            case "page:B": backP = true; break;
+            case "set:B": backP = true; break;
+        }
+        navI++;
+    }
 
     void InitSelfTest()
     {
@@ -21,6 +47,7 @@ public partial class SasukeGame
             if (a[i] == "-settingsshot") setShot = true;
             if (a[i] == "-titleshot") titleShot = true;
             if (a[i] == "-keyboard") forceKb = true;
+            if (a[i] == "-navtest") navTest = true;
             float ro; if (a[i] == "-rpoff" && i + 1 < a.Length && float.TryParse(a[i + 1], out ro)) rpOff = ro;
             int f; if (a[i] == "-fps" && i + 1 < a.Length && int.TryParse(a[i + 1], out f)) { for (int k = 0; k < FpsList.Length; k++) if (FpsList[k] == f) fpsIdx = k; ApplyFps(); }
         }
@@ -32,6 +59,7 @@ public partial class SasukeGame
         if (stDir == null) return;
         stT += dt;
         if (botOn) { BotStep(); return; }
+        if (navTest) return;
         if (titleShot)
         {
             if (stStep == 0 && stT > 1.5f) { stStep = 1; state = St.Title; titleSel = 1; }
